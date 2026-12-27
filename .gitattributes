@@ -1,6 +1,10 @@
-# Внутренние записи и прежняя версия на Python в открытую копию не входят: rust/tools/export_public.sh
+# Внутренние записи и прежняя версия на Python в открытую копию не входят
 /docs/task-state-*.md export-ignore
 /docs/guard export-ignore
+/rust/tools/push.sh export-ignore
+/rust/tools/push_guard.sh export-ignore
+/rust/tools/export_public.sh export-ignore
+/docs/open-source/readiness.md export-ignore
 /src export-ignore
 /tests export-ignore
 /packaging export-ignore

@@ -1,5 +1,6 @@
 #!/bin/bash
 # Выпуск новой версии: rust/tools/release.sh ПАПКА_С_ФАЙЛАМИ "Что нового"
+# TARGET_SHA — коммит, из которого собраны файлы: на него встанет метка.
 # В папке установщики и архивы для кнопки «Обновить» с понятными именами (Kira_1.7.0_macos_intel.dmg и т. п.).
 # Подписывает архивы ключом с этого компьютера, собирает latest.json и создаёт выпуск. Программы у людей увидят его сами.
 set -euo pipefail
@@ -25,5 +26,7 @@ json.dump(out, open(os.path.join(d, 'latest.json'), 'w'), ensure_ascii=False, in
 P
 (cd "$dir" && rm -f SHA256SUMS.txt && sha256sum $(ls | grep -vE '\.sig$|latest.json') > SHA256SUMS.txt)
 [ "${DRY:-}" ] && { ls -la "$dir"; exit; }
-gh release create "v$v" --repo "$repo" --title "Kira $v" --notes-file "${NOTES_FILE:-/dev/stdin}" $(ls "$dir"/* | grep -v '\.sig$') <<<"$notes"
-curl -sfL "https://github.com/$repo/releases/latest/download/latest.json" | python3 -c "import json,sys; v=json.load(sys.stdin)['version']; print('опубликована', v); sys.exit(v!='$v')"
+gh release create "v$v" --repo "$repo" --title "Kira $v" --target "${TARGET_SHA:-main}" --notes-file "${NOTES_FILE:-/dev/stdin}" $(ls "$dir"/* | grep -v '\.sig$') <<<"$notes"
+# Закрытый репозиторий по открытому адресу отвечает 404: тогда смотрим через gh, а открытый адрес проверяем после открытия.
+if [ "$(gh repo view "$repo" --json isPrivate --jq .isPrivate)" = true ]; then echo 'репозиторий закрыт: кнопка «Обновить» заработает после открытия' >&2; gh release download "v$v" -R "$repo" -p latest.json -O -
+else curl -sfL --retry 5 --retry-all-errors "https://github.com/$repo/releases/latest/download/latest.json"; fi | python3 -c "import json,sys; v=json.load(sys.stdin)['version']; print('опубликована', v); sys.exit(v!='$v')"

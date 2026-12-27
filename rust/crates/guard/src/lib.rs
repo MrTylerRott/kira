@@ -2,7 +2,7 @@
 //!
 //! The crate knows no service names, no countries and no user interface. A program registers its connections
 //! ([`registry`]), sends their traffic through a local door ([`tunnel`]) and lets [`center::Guard`] watch the network.
-//! Every connection attempt asks [`state::State`], and [`policy::Rules`] decide. See `docs/guard` for the whole picture.
+//! Every connection attempt asks [`state::State`], and [`policy::Rules`] decide.
 //!
 //! ```no_run
 //! use kira_guard::{center::Guard, registry::{self, Link}};

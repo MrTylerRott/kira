@@ -85,7 +85,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', PREV: '${{ inputs.prev }}' }
         run: |
           # Файлы прогона живут две недели. Нет прежнего установщика — обновление не проверяется, и об этом сказано вслух.
-          PREV_EXE=''; if [ "$ARCH" != x64 ]; then echo 'прежней версии для этого процессора ещё нет, обновление не проверяется'; elif gh run download "$PREV" -n Kira-windows -D prev; then PREV_EXE=$(cygpath -w "$(find "$PWD/prev" -name '*-setup.exe' | head -1)"); else echo '::warning::Обновление НЕ проверено: прежнего установщика больше нет, укажите в prev свежий прогон'; fi
+          PREV_EXE=''; if [ "$ARCH" != x64 ]; then echo 'прежней версии для этого процессора ещё нет, обновление не проверяется'; elif [ -n "$PREV" ] && gh run download "$PREV" -n Kira-windows -D prev; then PREV_EXE=$(cygpath -w "$(find "$PWD/prev" -name '*-setup.exe' | head -1)"); else echo '::warning::Обновление НЕ проверено: прежний установщик не указан или уже удалён, укажите в prev свежий прогон'; fi
           H="$LOCALAPPDATA/Assistant"; mkdir -p "$H" shots; printf 'name = "Кира"\n\n[model]\nlight = "off"\nhard = "off"\n\n[voice]\nvoice = "f1"\nlog_requests = true\n' > "$H/settings.toml"
           powershell -NoProfile -ExecutionPolicy Bypass -File rust/tools/setup_walk.ps1 "$(cygpath -w "rust/$OUT/bundle/nsis/"*-setup.exe)" shots
           if [ -n "$PREV_EXE" ]; then powershell -NoProfile -ExecutionPolicy Bypass -File rust/tools/setup_walk.ps1 "$(cygpath -w "rust/$OUT/bundle/nsis/"*-setup.exe)" shots "$PREV_EXE"; fi
