@@ -14,5 +14,5 @@ Step-by-step instructions are on the main page · Пошаговая инстр�
 | | |
 |---|---|
 | Mac | Drag Kira from Applications to the Trash. Settings and models: `~/Library/Application Support/Kira` |
-| Windows | Settings → Apps → Кира → Uninstall. Settings and models: `%LOCALAPPDATA%\Assistant` |
+| Windows | Settings → Apps → Kira → Uninstall. Settings and models: `%LOCALAPPDATA%\Assistant` |
 | Linux | `sudo apt remove kira`, or delete the AppImage. Settings and models: `~/.local/share/kira` |

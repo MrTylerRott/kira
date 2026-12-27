@@ -103,7 +103,7 @@ A 32-bit Linux build does not exist: Ubuntu no longer ships for such computers, 
 
 The message reads like “Apple could not verify ‘Kira’ is free of malware”. Kira is not signed with a paid Apple certificate, so macOS asks you to decide yourself.
 
-1. In the message click **Done**. Do **not** click **Move to Trash**.
+1. In the message click **Done** (on macOS 13 and 14 the button is **Cancel** or **OK**). Do **not** click **Move to Trash**.
 2. Open the Apple menu  → **System Settings**.
 3. In the list on the left click **Privacy & Security**.
 4. Scroll down to the **Security** heading. You will see “‘Kira’ was blocked to protect your Mac”. Click **Open Anyway** next to it.
@@ -195,6 +195,7 @@ Start with the name; during a conversation it can be left out.
 | “Type: I will be there at six” | Typing |
 | “Remind me tomorrow at nine to call mum” | Reminder |
 | “Think it through: what should I pack for a week in the mountains?” | The stronger model answers |
+| “Ударение в слове договор на последний слог” | Remembers the stress of a Russian word |
 | “Stop”, “Cancel” | She stops at once |
 
 ## AI Connection Guard
@@ -207,8 +208,8 @@ It controls Kira and the programs she starts. It is not a VPN or a system firewa
 
 - Speech is recognised and spoken on your computer. Sound is not recorded and is not sent anywhere.
 - With a model on your computer, your requests stay there.
-- With a cloud model, that company receives your requests and, when needed, the text of the open window. Kira warns you before it is switched on.
-- Keys and sign-ins are kept in the protected storage of your system.
+- With a cloud model, that company receives your requests and, when needed, the text of the open window, or a picture of it if **Sight** is on. Kira warns you before it is switched on.
+- Keys and the ChatGPT sign-in are kept in the protected storage of your system. The Claude plan sign-in is kept by the Claude Code program itself.
 - There is no telemetry, analytics or advertising. Kira herself goes online for models, updates, and the network check if you turned the guard on.
 
 ## Updates
@@ -263,7 +264,7 @@ Kira is free. If she is useful to you, you can support her development. Send onl
 
 # Кира
 
-<p><a href="#kira">English</a> · <b>Русский</b> · <a href="https://github.com/MrTylerRott/kira/releases/latest">Скачать</a></p>
+<p><a href="#contents">English</a> · <b>Русский</b> · <a href="https://github.com/MrTylerRott/kira/releases/latest">Скачать</a></p>
 
 **Коротко.** Вы говорите «Кира, открой калькулятор», и он открывается. Кира нажимает кнопки, печатает, отвечает на вопросы по вашим файлам и разговаривает через ту модель, которую вы выберете: на вашем компьютере, по подписке ChatGPT или Claude или через интернет по ключу. Речь распознаётся на вашем компьютере. Кира бесплатная, с открытым кодом и без слежки.
 
@@ -366,7 +367,7 @@ Kira is free. If she is useful to you, you can support her development. Send onl
 
 Сообщение звучит примерно так: «Apple не удалось подтвердить, что в „Kira“ нет вредоносного ПО». У Киры нет платной подписи Apple, поэтому Mac предлагает решить вам самим.
 
-1. В этом сообщении нажмите **Готово**. **Не** нажимайте **Переместить в Корзину**.
+1. В этом сообщении нажмите **Готово** (на macOS 13 и 14 кнопка называется **Отменить** или **ОК**). **Не** нажимайте **Переместить в Корзину**.
 2. Откройте меню Apple  → **Системные настройки**.
 3. В списке слева выберите **Конфиденциальность и безопасность**.
 4. Прокрутите вниз до заголовка **Безопасность**. Там будет написано, что запуск «Kira» заблокирован для защиты Mac. Рядом нажмите **Всё равно открыть**.
@@ -471,8 +472,8 @@ Wayland никому не даёт управлять чужими окнами,
 
 - Речь распознаётся и звучит на вашем компьютере. Звук не записывается и никуда не уходит.
 - Если модель работает на компьютере, просьбы остаются на нём.
-- Если модель в интернете, её владелец получает ваши просьбы и, когда нужно, текст открытого окна. Кира предупредит об этом до включения.
-- Ключи и входы хранятся в защищённом хранилище системы.
+- Если модель в интернете, её владелец получает ваши просьбы и, когда нужно, текст открытого окна, а при включённом **Зрении** и его снимок. Кира предупредит об этом до включения.
+- Ключи и вход в ChatGPT хранятся в защищённом хранилище системы. Вход в Claude по подписке хранит сама программа Claude Code.
 - Телеметрии, аналитики и рекламы нет. Сама Кира выходит в интернет за моделями и обновлениями, а если включена защита, то и для проверки сети.
 
 ## Обновление

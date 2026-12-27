@@ -27,7 +27,7 @@ Anthropic separates two cases on [Legal and compliance](https://code.claude.com/
 
 Kira downloads the program from Anthropic after the user presses the button, checks its signature, does not modify it, and leaves sign-in to Anthropic's own page.
 
-**Decision needed before publication:** whoever publishes Kira should accept the Commercial Terms or ask Anthropic whether they apply to a free open-source program. The page does not address that case. Until then the safe public variant is the API key.
+**Open question:** the page does not say whether the Commercial Terms apply to a free open-source program that downloads Claude Code at the user's request. Kira's publisher has not accepted them and has no answer from Anthropic yet. If Anthropic objects, this sign-in will be removed. The API key does not depend on the answer.
 
 The names Claude, ChatGPT and others may appear only as plain text that says what Kira works with.
 
