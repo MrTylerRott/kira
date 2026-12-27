@@ -897,6 +897,24 @@ fn try_input(d: &Arc<Desk>) -> Vec<String> {
     out
 }
 
+/// Число сразу после слов what.
+fn after(line: &str, what: &str) -> Option<f64> {
+    line.split_once(what)?.1.split([' ', ',']).next()?.parse().ok()
+}
+
+/// Самая долгая пауза, неизбежная при такой скорости компьютера: последние n фраз журнала готовятся по очереди, без простоев.
+fn needed(log: &str, n: usize) -> f64 {
+    let all: Vec<(f64, f64)> = log.lines().filter_map(|l| Some((after(l, "готова за ")?, after(l, "звучит ")?))).collect();
+    let (mut ready, mut end, mut wait) = (0.0, None, 0f64);
+    for (made, long) in &all[all.len().saturating_sub(n)..] {
+        ready += made;
+        let start = end.map_or(ready, |e: f64| e.max(ready));
+        wait = wait.max(end.map_or(0.0, |e| start - e));
+        end = Some(start + long);
+    }
+    wait
+}
+
 /// Пройти живое окно Киры, запущенной отдельно, как это сделал бы человек. Снимки — в папку из последнего аргумента.
 fn try_ui(d: &Arc<Desk>) -> Vec<String> {
     use kira_core::executor::by_voice;
@@ -972,10 +990,23 @@ fn try_ui(d: &Arc<Desk>) -> Vec<String> {
     // Длинный ответ: список без точек и кавычки внутри. Он должен прозвучать целиком и без долгих пауз.
     let log = || std::fs::read_to_string(kira_core::config::data_dir().join("log.txt")).unwrap_or_default();
     let before = log().matches("ответ дочитан").count();
-    say(ask("Объясни, почему небо голубое") && see("секрет голубого неба", 30), "длинный ответ с кавычками на экране целиком".into());
-    let line = (0..150).find_map(|_| { nap(500); log().lines().filter(|l| l.contains("ответ дочитан")).nth(before).map(str::to_string) }).unwrap_or_default();
-    let pause = line.rsplit("пауза ").next().and_then(|t| t.split(' ').next()?.parse::<f64>().ok());
-    say(line.contains("фраз 9,") && pause.is_some_and(|p| p < 1.0), format!("прочитан вслух до конца: «{line}»"));
+    // Экран для нейросети отдаёт только короткие тексты, поэтому длинный ищем прямо в окне.
+    fn holds(x: &Ax, t: &str, deep: usize) -> bool {
+        (x.kind() == "Text" && x.text("AXValue").contains(t)) || (deep > 0 && x.list("AXChildren").iter().any(|c| holds(c, t, deep - 1)))
+    }
+    let whole = |t: &str| (0..60).any(|_| kira().and_then(|w| ax_of(&w)).is_some_and(|x| holds(&x, t, 40)) || { nap(500); false });
+    say(ask("Объясни, почему небо голубое") && whole("секрет голубого неба"), "длинный ответ с кавычками на экране целиком".into());
+    let read = (0..150).find_map(|_| {
+        nap(500);
+        let l = log();
+        let at = l.match_indices("ответ дочитан").nth(before)?.0;
+        Some(l[..l[at..].find('\n').map_or(l.len(), |n| at + n)].to_string())
+    }).unwrap_or_default();
+    let line = read.lines().last().unwrap_or("");
+    let pause = after(line, "пауза ");
+    // Медленный компьютер готовит фразу дольше, чем она звучит: такую паузу не убрать. Лишней не должно быть ни на каком.
+    let sure = needed(&read, 9);
+    say(line.contains("фраз 9,") && pause.is_some_and(|p| p < sure + 1.0), format!("прочитан вслух до конца: «{line}», неизбежная пауза {sure:.1} с"));
     let edit = d.find_app("textedit").map(|a| d.launch(&a));
     nap(3000);
     let _ = d.press("ctrl+n");

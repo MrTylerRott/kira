@@ -2,6 +2,8 @@
 name: mac
 on:
   workflow_dispatch:
+    inputs:
+      intel: { type: boolean, default: true, description: 'Собрать и для Intel. Выключить, если нужна только Apple Silicon: минуты Mac дорогие.' }
 permissions:
   contents: read
 jobs:
@@ -9,9 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: macos-15, arch: apple-silicon, target: aarch64-apple-darwin, cache: mac, checks: Kira-mac-checks, live: true }
-          - { runner: macos-15-intel, arch: intel, target: x86_64-apple-darwin, cache: macintel, checks: Kira-mac-intel-checks, live: false }
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"runner":"macos-15","arch":"apple-silicon","target":"aarch64-apple-darwin","cache":"mac","checks":"Kira-mac-checks","live":true}',
+          inputs.intel && ',{"runner":"macos-15-intel","arch":"intel","target":"x86_64-apple-darwin","cache":"macintel","checks":"Kira-mac-intel-checks","live":false}' || '')) }}
     name: ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -89,6 +92,7 @@ jobs:
           pgrep -x Kira && ! grep -q сбой "$H/log.txt"
       # Человеку — ровно один файл: его GitHub отдаёт как есть, без архива и папок.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() # не прошла проверка — файл всё равно нужен, чтобы не собирать его заново
         with:
           path: rust/target/${{ matrix.target }}/release/bundle/ready/*.dmg
           archive: false
