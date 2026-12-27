@@ -7,7 +7,9 @@ if [ -z "${KIRA_INSIDE:-}" ]; then
   export KIRA_INSIDE=1 ASSISTANT_HOME=${ASSISTANT_HOME:-$(mktemp -d)} XDG_SESSION_TYPE=x11; unset WAYLAND_DISPLAY
   exec xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- "$0" "$@"
 fi
-printf 'check' | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; openbox >/dev/null 2>&1 & sleep 2
+printf 'check' | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1
+# Не Openbox: на Ubuntu 22.04 он после печати русского текста несколько секунд перечитывает раскладку и отстаёт от проверки.
+xfwm4 >/dev/null 2>&1 & sleep 2
 printf 'name = "Кира"\nformat = 2\n\n[model]\nlight = "off"\nhard = "think"\n\n[voice]\nvoice = "anna"\nlog_requests = true\n' > "$ASSISTANT_HOME/settings.toml"
 # Модели речи уже скачаны — второй раз не качаем.
 [ -d "${KIRA_SPEECH:-}" ] && ln -sfn "$KIRA_SPEECH" "$ASSISTANT_HOME/models"

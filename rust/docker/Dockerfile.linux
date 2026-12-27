@@ -3,5 +3,5 @@
 FROM ubuntu:22.04
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends build-essential pkg-config curl ca-certificates file \
     libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev libssl-dev libgomp1 patchelf xdg-utils squashfs-tools \
-    xvfb xauth xdotool openbox imagemagick x11-utils xterm dbus-x11 at-spi2-core gnome-keyring python3-gi gir1.2-gtk-3.0 fonts-dejavu-core fonts-noto-core >/dev/null \
+    xvfb xauth xdotool xfwm4 imagemagick x11-utils xterm dbus-x11 at-spi2-core gnome-keyring python3-gi gir1.2-gtk-3.0 fonts-dejavu-core fonts-noto-core >/dev/null \
  && rm -rf /var/lib/apt/lists/*

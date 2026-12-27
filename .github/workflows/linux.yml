@@ -2,11 +2,14 @@
 name: linux
 on:
   workflow_dispatch:
+    inputs:
+      run: { description: 'Проверить готовые пакеты прогона с этим номером, не собирая заново', default: '' }
 permissions:
   contents: read
   actions: read
 jobs:
   build:
+    if: inputs.run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -59,6 +62,7 @@ jobs:
           retention-days: 14
   check:
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -74,12 +78,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Готовые пакеты
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh run download "$GITHUB_RUN_ID" -n "Kira-linux-$ARCH" -D ready && ls -la ready
+        env: { GH_TOKEN: '${{ github.token }}', FROM: '${{ inputs.run || github.run_id }}' }
+        run: gh run download "$FROM" -n "Kira-linux-$ARCH" -D ready && ls -la ready
       - name: Установка, как у человека
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq "./$(ls ready/*.deb)" >/dev/null; dpkg -s kira | head -12; ldd /usr/bin/Kira | grep -E 'not found|sherpa|onnx'; ! ldd /usr/bin/Kira | grep 'not found'
-          sudo apt-get install -y -qq --no-install-recommends xvfb xauth openbox dbus-x11 gnome-keyring at-spi2-core python3-gi gir1.2-gtk-3.0 fonts-noto-core pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth xfwm4 dbus-x11 gnome-keyring at-spi2-core python3-gi gir1.2-gtk-3.0 fonts-noto-core pulseaudio pulseaudio-utils >/dev/null
       - name: Живая программа из пакета
         run: |
           pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink >/dev/null || true
@@ -88,7 +92,8 @@ jobs:
         env: { APPIMAGE_EXTRACT_AND_RUN: '1' }
         run: |
           sudo apt-get remove -y -qq kira >/dev/null; chmod +x ready/*.AppImage; mkdir -p shots/appimage; export ASSISTANT_HOME="$RUNNER_TEMP/appimage" XDG_SESSION_TYPE=x11; mkdir -p "$ASSISTANT_HOME"
-          xvfb-run -a dbus-run-session -- "$PWD"/ready/*.AppImage --check | tee shots/appimage/check.txt
+          # Связку ключей открываем сами: иначе программа ждёт пароль, который ввести некому.
+          xvfb-run -a dbus-run-session -- bash -c 'printf check | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; exec timeout 900 "$0" --check' "$PWD"/ready/*.AppImage | tee shots/appimage/check.txt
           grep -q 'речь: Ok("Кира, открой калькулятор' shots/appimage/check.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
