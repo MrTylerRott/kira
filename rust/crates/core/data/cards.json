@@ -1,0 +1,780 @@
+{
+"source": "https://github.com/ggml-org/llama.cpp/discussions/10879",
+"note": "Llama 2 7B Q4_0: чтение запроса и ответ, токенов/с. RX 6700 (10 ГБ) пересчитана из RX 6700 XT. Чипы Apple: https://github.com/ggml-org/llama.cpp/discussions/4167, вариант с меньшим числом ядер.",
+"cards": [
+[
+"Nvidia RTX 5090",
+11796.38,
+273.68
+],
+[
+"Nvidia RTX 5080",
+8054.59,
+192.17
+],
+[
+"AMD Radeon RX 7900 XTX",
+3889.54,
+190.92
+],
+[
+"Nvidia RTX 4090",
+10830.41,
+190.1
+],
+[
+"Nvidia RTX 5070 Ti",
+7567.94,
+176.18
+],
+[
+"Nvidia RTX 3090",
+5200.68,
+171.61
+],
+[
+"Nvidia A100",
+7064.4,
+170.56
+],
+[
+"Nvidia RTX 5090 Mobile",
+7242.72,
+159.69
+],
+[
+"AMD Radeon AI Pro R9700",
+5907.66,
+152.7
+],
+[
+"Nvidia RTX 4080 Super",
+8007.37,
+150.2
+],
+[
+"Nvidia RTX 3080",
+4913.83,
+145.74
+],
+[
+"AMD Radeon RX 9070 XT",
+6544.69,
+143.74
+],
+[
+"Nvidia Tesla V100",
+1411.25,
+142.13
+],
+[
+"Nvidia RTX A5000",
+4071.22,
+140.43
+],
+[
+"AMD Radeon RX 7900 XT",
+3510.39,
+138.24
+],
+[
+"Nvidia RTX 4070 Ti Super",
+6801.18,
+135.81
+],
+[
+"AMD Radeon RX 7800 XT",
+2744.55,
+127.25
+],
+[
+"AMD Radeon RX 9070",
+3164.1,
+119.71
+],
+[
+"AMD Radeon Instinct MI50",
+1127.37,
+117.94
+],
+[
+"Nvidia A30",
+3158.25,
+117.43
+],
+[
+"AMD Radeon RX 7900 GRE",
+2336.31,
+116.11
+],
+[
+"Apple M3 Ultra",
+1116.83,
+115.54
+],
+[
+"Intel Arc Pro B70",
+4724.21,
+113.59
+],
+[
+"Nvidia RTX 4070 Ti",
+5515.26,
+113.52
+],
+[
+"Nvidia RTX 4070 Super",
+5198.91,
+112.0
+],
+[
+"AMD Radeon VII",
+1007.19,
+110.86
+],
+[
+"Nvidia Titan V",
+792.74,
+109.21
+],
+[
+"AMD Radeon Pro VII",
+783.94,
+108.45
+],
+[
+"AMD Radeon RX 6900 XT",
+1901.2,
+108.0
+],
+[
+"AMD Radeon RX 6800",
+1597.95,
+106.49
+],
+[
+"Nvidia RTX 2080 Ti",
+1936.25,
+100.99
+],
+[
+"AMD Radeon RX 6800 XT",
+1704.79,
+100.5
+],
+[
+"AMD Radeon Pro W6800X Duo",
+795.28,
+100.08
+],
+[
+"Nvidia RTX 5060 Ti",
+3912.65,
+97.01
+],
+[
+"Nvidia RTX 4070",
+3179.37,
+92.29
+],
+[
+"Nvidia RTX 3060 Ti",
+2644.95,
+90.35
+],
+[
+"AMD Radeon RX 6700 XT",
+1304.95,
+88.43
+],
+[
+"AMD Radeon Pro W6800X",
+510.8,
+86.47
+],
+[
+"AMD Radeon RX 6750 XT",
+997.05,
+82.29
+],
+[
+"AMD Radeon Pro V620",
+1595.32,
+81.78
+],
+[
+"Nvidia RTX 3060",
+2012.88,
+80.59
+],
+[
+"Nvidia RTX 3070",
+2113.02,
+78.71
+],
+[
+"AMD Radeon Instinct MI60",
+369.26,
+78.16
+],
+[
+"Nvidia RTX A4000",
+2482.74,
+76.07
+],
+[
+"Nvidia Tesla T10",
+1840.14,
+76.05
+],
+[
+"AMD BC-160",
+761.97,
+75.62
+],
+[
+"Apple M4 Max",
+724.77,
+75.02
+],
+[
+"AMD Radeon RX 5700 XT",
+538.31,
+74.43
+],
+[
+"AMD Radeon RX 9060 XT",
+3228.15,
+74.01
+],
+[
+"AMD Radeon RX 6700",
+1114.8,
+73.69,
+"пересчёт с RX 6700 XT"
+],
+[
+"Intel Arc B580",
+419.49,
+72.0
+],
+[
+"Nvidia GTX 1080 Ti",
+647.81,
+71.58
+],
+[
+"AMD Radeon Pro W5700",
+446.98,
+71.3
+],
+[
+"AMD Radeon Pro V540",
+583.88,
+69.64
+],
+[
+"Intel Arc Pro B60",
+726.81,
+68.06
+],
+[
+"AMD Radeon RX Vega 64",
+584.98,
+67.7
+],
+[
+"Nvidia Tesla P100",
+685.51,
+66.48
+],
+[
+"Nvidia P102-100",
+574.56,
+66.48
+],
+[
+"Nvidia RTX 2070 Super",
+1199.13,
+64.64
+],
+[
+"AMD Radeon RX 6650 XT",
+1088.9,
+64.53
+],
+[
+"Nvidia RTX 3070 Mobile",
+1689.4,
+63.64
+],
+[
+"AMD BC-250",
+356.87,
+63.14
+],
+[
+"AMD Radeon RX 7600",
+1353.47,
+60.88
+],
+[
+"Nvidia GB10",
+3321.91,
+60.39
+],
+[
+"Nvidia RTX 4060 Mobile",
+2358.03,
+60.01
+],
+[
+"Nvidia Tesla P40",
+488.06,
+59.36
+],
+[
+"Nvidia GTX 1660 Ti Mobile",
+514.34,
+57.3
+],
+[
+"AMD Radeon RX 7600 XT",
+1024.38,
+56.11
+],
+[
+"AMD FirePro S9300 x2",
+243.33,
+55.64
+],
+[
+"AMD Radeon R9 Fury",
+330.98,
+54.76
+],
+[
+"AMD Radeon Instinct MI25",
+439.42,
+54.69
+],
+[
+"AMD Ryzen Al Max+ 300 Series",
+1704.3,
+54.38
+],
+[
+"AMD Radeon RX 6600 XT",
+574.65,
+53.92
+],
+[
+"AMD Radeon RX 6600",
+804.64,
+53.17
+],
+[
+"AMD Radeon RX Vega 56",
+428.54,
+52.66
+],
+[
+"Intel Arc B570",
+288.51,
+50.49
+],
+[
+"AMD Radeon RX 6800M",
+784.16,
+49.06
+],
+[
+"Nvidia RTX 3060 Mobile",
+1059.76,
+49.03
+],
+[
+"Nvidia P104-100",
+325.3,
+48.64
+],
+[
+"Intel Arc A770M",
+915.74,
+48.51
+],
+[
+"AMD Radeon RX 6600M",
+605.59,
+48.21
+],
+[
+"Intel Arc Pro B50",
+1122.53,
+47.69
+],
+[
+"AMD Radeon Pro V340",
+360.23,
+47.54
+],
+[
+"Nvidia RTX A2000",
+1361.85,
+45.69
+],
+[
+"AMD Radeon RX 7600M XT",
+459.39,
+45.28
+],
+[
+"Intel Arc A750",
+303.37,
+43.96
+],
+[
+"Nvidia GTX 1070 Ti",
+292.85,
+43.42
+],
+[
+"AMD Radeon RX 470",
+211.25,
+43.35
+],
+[
+"Nvidia GTX 1070",
+330.84,
+43.33
+],
+[
+"Nvidia Tesla M40",
+93.35,
+41.68
+],
+[
+"AMD Radeon RX 570",
+229.23,
+40.18
+],
+[
+"AMD Radeon RX 580",
+258.03,
+39.32
+],
+[
+"AMD Radeon RX 480",
+194.52,
+37.23
+],
+[
+"AMD Radeon Pro W5500",
+315.39,
+36.82
+],
+[
+"Apple M2 Ultra",
+198.83,
+36.07
+],
+[
+"Nvidia GTX 980",
+180.97,
+34.16
+],
+[
+"Nvidia P106-100",
+183.4,
+30.79
+],
+[
+"AMD FirePro W8100",
+155.22,
+29.52
+],
+[
+"Nvidia Tesla P4",
+287.14,
+28.37
+],
+[
+"AMD Radeon RX 6500 XT",
+255.25,
+27.81
+],
+[
+"Apple M3",
+263.7,
+26.39
+],
+[
+"AMD FirePro S10000",
+94.78,
+25.32
+],
+[
+"Intel Core Ultra 200 Series",
+867.27,
+25.12
+],
+[
+"Intel Core Ultra 300 Series",
+1380.07,
+24.45
+],
+[
+"AMD Ryzen AI 300 Series",
+532.59,
+23.93
+],
+[
+"Nvidia Quadro P2000",
+181.71,
+23.77
+],
+[
+"AMD Ryzen 8000 Series",
+311.02,
+21.28
+],
+[
+"AMD Ryzen 6000 Series",
+240.89,
+21.26
+],
+[
+"Apple M2 Pro",
+58.86,
+20.97
+],
+[
+"Nvidia GTX 1050 Ti",
+136.42,
+20.96
+],
+[
+"AMD Ryzen 7000 Series",
+312.85,
+20.09
+],
+[
+"AMD Ryzen AI 400 Series",
+150.12,
+19.03
+],
+[
+"AMD Ryzen Z1 Extreme",
+199.36,
+18.77
+],
+[
+"AMD Steam Deck",
+164.34,
+18.4
+],
+[
+"AMD FirePro D700",
+69.95,
+16.62
+],
+[
+"AMD Radeon Pro WX 4100",
+75.59,
+16.56
+],
+[
+"Apple M2",
+50.79,
+13.5
+],
+[
+"Apple M1",
+35.93,
+12.85
+],
+[
+"AMD Ryzen 5000 Series",
+90.55,
+10.98
+],
+[
+"Intel Core 11000 Series",
+174.77,
+10.58
+],
+[
+"AMD Radeon RX 550",
+52.66,
+10.2
+],
+[
+"AMD Ryzen 4000 Series",
+113.32,
+10.0
+],
+[
+"Nvidia Tesla K40",
+64.37,
+9.92
+],
+[
+"Intel Core 12000 Series",
+195.48,
+9.88
+],
+[
+"Nvidia Tesla K80",
+88.26,
+9.49
+],
+[
+"MediaTek Dimensity 9400",
+38.36,
+8.92
+],
+[
+"AMD Ryzen 3000 Series",
+48.63,
+8.49
+],
+[
+"AMD Ryzen 5 3000 Series",
+47.41,
+8.47
+],
+[
+"Intel Core Ultra 100 Series",
+185.51,
+8.21
+],
+[
+"CIX CD8180",
+2.8,
+5.51
+],
+[
+"Intel Core 1000 Series",
+25.58,
+4.25
+],
+[
+"Intel Core 8000 Series",
+25.43,
+3.35
+],
+[
+"Intel N150",
+28.84,
+2.93
+],
+[
+"Apple M1",
+107.81,
+14.15,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M1 Pro",
+232.55,
+35.52,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M1 Max",
+400.26,
+54.61,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M1 Ultra",
+772.24,
+74.93,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M2",
+145.91,
+21.7,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M2 Pro",
+294.24,
+37.87,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M2 Max",
+537.6,
+60.99,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M2 Ultra",
+1013.81,
+88.64,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M3 Pro",
+341.67,
+30.74,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M3 Max",
+567.59,
+56.58,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M3 Ultra",
+1073.09,
+88.4,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M4",
+221.29,
+24.11,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M4 Pro",
+364.06,
+49.64,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M4 Max",
+713.93,
+69.95,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M5 Pro",
+1340.44,
+67.59,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M5 Max",
+3219.99,
+119.92,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M5 Ultra",
+4944.66,
+179.1,
+"замер llama.cpp на таком же чипе Apple"
+],
+[
+"Apple M6",
+988.93,
+35.74,
+"замер llama.cpp на таком же чипе Apple"
+]
+]
+}

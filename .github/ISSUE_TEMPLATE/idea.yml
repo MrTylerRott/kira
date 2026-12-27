@@ -1,0 +1,12 @@
+name: Idea · Предложение
+description: What to add or improve · Что добавить или улучшить
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What would you like · Чего не хватает }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: When would it help · В какой ситуации это поможет }
+    validations: { required: true }

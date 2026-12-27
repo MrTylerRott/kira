@@ -1,0 +1,104 @@
+# Сборка «Киры» для Mac: Apple Silicon и Intel, каждая на своём компьютере. Запускается вручную: выпуск собирается до метки, см. rust/tools/release.sh.
+name: mac
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: apple-silicon, target: aarch64-apple-darwin, cache: mac, checks: Kira-mac-checks, live: true }
+          - { runner: macos-15-intel, arch: intel, target: x86_64-apple-darwin, cache: macintel, checks: Kira-mac-intel-checks, live: false }
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env: { TARGET: '${{ matrix.target }}', ARCH: '${{ matrix.arch }}' }
+    defaults: { run: { working-directory: rust } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: ${{ matrix.cache }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: ${{ matrix.cache }}-
+      - run: rustup update stable --no-self-update && rustc --version && sw_vers
+      # Постоянная подпись: по ней macOS узнаёт программу после обновления и не спрашивает разрешения заново.
+      - name: Подпись программы
+        env:
+          CERT: ${{ secrets.MAC_CERT_P12 }}
+          PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          echo "$CERT" | base64 --decode > "$RUNNER_TEMP/c.p12"; K="$RUNNER_TEMP/kira.keychain-db"
+          security create-keychain -p build "$K"; security set-keychain-settings "$K"; security unlock-keychain -p build "$K"
+          security import "$RUNNER_TEMP/c.p12" -k "$K" -P "$PASS" -T /usr/bin/codesign; security set-key-partition-list -S apple-tool:,apple: -s -k build "$K" >/dev/null
+          security list-keychains -d user -s "$K" login.keychain-db; rm "$RUNNER_TEMP/c.p12"
+          echo "APPLE_SIGNING_IDENTITY=$(security find-identity -p codesigning "$K" | awk '/Kira/{print $2; exit}')" >> "$GITHUB_ENV"
+      - name: Библиотеки речи и проверки ядра
+        run: |
+          cargo test -p kira-guard -p kira-core --no-fail-fast
+          cargo test -p kira-guard --test real_net -- --ignored --nocapture; cargo test -p kira-core --test scenarios -- --ignored --nocapture
+          cargo test -p kira-core --lib engine_runs_here -- --ignored --nocapture
+          mkdir -p app/dll; D=$(find target -path '*sherpa-onnx-prebuilt*' -name libsherpa-onnx-c-api.dylib | head -1); cp "$(dirname "$D")"/lib{sherpa-onnx-c-api,onnxruntime}.dylib app/dll/; ls -la app/dll
+      - name: Программа
+        # Возможности, которых нет в открытой сборке, включает переменная репозитория: docs/open-source/auth.md.
+        env: { FEATURES: '${{ vars.KIRA_FEATURES }}' }
+        run: |
+          npm install --global @tauri-apps/cli@2.13.1
+          cd app && tauri build ${FEATURES:+--features "$FEATURES"} --bundles app,dmg --target "$TARGET" --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          # Архив для обновления кнопкой; подписывается уже на своём сервере, ключа здесь нет.
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -1); N="Kira_${V}_macos_$ARCH"
+          cd "../target/$TARGET/release/bundle/macos" && rm -f ./*.tar.gz && COPYFILE_DISABLE=1 tar czf "$N.app.tar.gz" Kira.app
+          # Плотнее сжатый образ: столько помещается в одну передачу на Mac.
+          cd ../dmg && mkdir -p ../ready && rm -f ../ready/* && hdiutil convert "$(ls -t Kira_*.dmg | head -1)" -format ULMO -o "../ready/$N.dmg" >/dev/null && ls -la ../ready
+      - name: Проверка частей на настоящем Mac
+        run: |
+          APP=target/$TARGET/release/bundle/macos/Kira.app; mkdir -p ../shots
+          codesign --verify --deep --strict --verbose=2 "$APP"; codesign -d -r- "$APP"; codesign -d -v "$APP" 2>&1 | grep -i flags; otool -L "$APP/Contents/MacOS/Kira" | grep rpath; du -sh "$APP"
+          # Процессор программы и библиотек и самая старая система, на которую они согласны.
+          for f in "$APP"/Contents/MacOS/Kira "$APP"/Contents/Frameworks/*.dylib; do echo "$f: $(lipo -archs "$f"), macOS $(otool -l "$f" | awk '/minos/{print $2; exit}')"; done
+          KIRA_CHECK_INPUT=1 "$APP/Contents/MacOS/Kira" --check | tee ../shots/check.txt; screencapture -x ../shots/00-textedit.png; pkill TextEdit || true
+          grep -q 'речь: Ok("Кира, открой калькулятор' ../shots/check.txt; grep -q '^английская речь: Ok(".*planets' ../shots/check.txt; grep -q '^связка ключей: true, стирает: true' ../shots/check.txt
+      - name: Живая программа
+        if: matrix.live
+        run: |
+          H="$HOME/Library/Application Support/Kira"; S="$PWD/../shots"; APP=$PWD/target/$TARGET/release/bundle/macos/Kira.app; mkdir -p "$H" ~/.local/bin
+          printf '#!/bin/bash\nexec "%s" "%s" "$@"\n' "$(which node)" "$PWD/tools/fake_claude.mjs" > ~/.local/bin/claude; chmod +x ~/.local/bin/claude
+          (node tools/fake_chatgpt.mjs 5297 > "$S/chatgpt.txt" 2>&1 &); export KIRA_CHATGPT=http://127.0.0.1:5297
+          printf 'name = "Кира"\nformat = 2\n\n[model]\nlight = "off"\ncli = "codex/gpt-6.2-sol"\nhard = "think"\n\n[voice]\nvoice = "anna"\nlog_requests = true\n' > "$H/settings.toml"; rm -f "$H/log.txt"
+          # Как у человека в первый раз: система ещё ничего не разрешила.
+          open "$APP"; sleep 25; screencapture -x "$S/01-first.png"
+          # Вопросы системы о микрофоне и записи экрана закрывают окно: отвечаем на них, как ответил бы человек.
+          (while sleep 3; do osascript -e 'tell application "System Events" to tell process "UserNotificationCenter" to click button "Allow" of window 1' >/dev/null 2>&1; done) & sleep 12; screencapture -x "$S/01-allowed.png"; cp "$H/log.txt" "$S/first-log.txt"; grep микрофон "$S/first-log.txt" || true; grep -q "человек ответил «Разрешить»" "$S/first-log.txt" || { echo "НЕТ ответ о микрофоне не замечен"; touch "$S/mic-bad"; }; pkill -x Kira; sleep 3; rm -f "$H/log.txt"
+          # Дальше — с разрешениями, которые есть у этой командной строки.
+          ("$APP/Contents/MacOS/Kira" >/dev/null 2>&1 &); sleep 45; screencapture -x "$S/01-main.png"
+          (python3 -I tools/disk_watch.py > "$S/disk.txt" 2>&1 &)
+          KIRA_CHECK_UI=1 "$APP/Contents/MacOS/Kira" --check "$S" | tee "$S/ui.txt" || true
+          pkill -f disk_watch.py || true; tail -40 "$S/disk.txt"
+          cp "$H/log.txt" "$H/settings.toml" "$S/"; tail -50 "$H/log.txt"; ! grep -q сбой "$H/log.txt" && ! grep -q '^НЕТ' "$S/ui.txt" && [ ! -e "$S/mic-bad" ]
+      - name: Программа запускается
+        if: '!matrix.live'
+        run: |
+          H="$HOME/Library/Application Support/Kira"; S="$PWD/../shots"; mkdir -p "$H"; rm -f "$H/log.txt"
+          ("$PWD/target/$TARGET/release/bundle/macos/Kira.app/Contents/MacOS/Kira" >/dev/null 2>&1 &); sleep 40; screencapture -x "$S/01-main.png"; cp "$H/log.txt" "$S/"; tail -30 "$H/log.txt"
+          pgrep -x Kira && ! grep -q сбой "$H/log.txt"
+      # Человеку — ровно один файл: его GitHub отдаёт как есть, без архива и папок.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: rust/target/${{ matrix.target }}/release/bundle/ready/*.dmg
+          archive: false
+          retention-days: 14
+      # Остальное нужно только нам: снимки проверки и архив для обновления кнопкой.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: ${{ matrix.checks }}
+          path: |
+            rust/target/${{ matrix.target }}/release/bundle/macos/*.tar.gz
+            shots
+          retention-days: 14

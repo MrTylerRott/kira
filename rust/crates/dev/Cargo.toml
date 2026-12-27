@@ -1,0 +1,15 @@
+[package]
+name = "kira-dev"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Только для разработки: каталог моделей, проверки и окно в обычном браузере"
+
+[dependencies]
+kira-core = { path = "../core", features = ["claude-token"] }
+serde_json.workspace = true
+serde.workspace = true
+tiny_http = "0.12"
+log = "0.4"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }

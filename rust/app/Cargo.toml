@@ -1,0 +1,56 @@
+[package]
+name = "kira"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Кира: голосовой помощник и модели на вашем компьютере"
+
+[features]
+# только для личных сборок: docs/open-source/auth.md
+claude-token = ["kira-core/claude-token"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+kira-core = { path = "../crates/core" }
+tauri = { version = "2", features = ["tray-icon", "image-ico", "macos-private-api"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+serde.workspace = true
+serde_json.workspace = true
+log = { version = "0.4", features = ["std"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+  "Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
+  "Win32_System_Com", "Win32_System_JobObjects", "Win32_System_Performance", "Win32_System_Power", "Win32_System_Shutdown", "Win32_System_Threading",
+  "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+  "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_ProcessStatus", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_LibraryLoader", "Win32_System_SystemInformation",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+accessibility-sys = "0.2"
+core-foundation = "0.10"
+core-graphics = { version = "0.25", features = ["highsierra"] }
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-graphics = "0.3"
+security-framework = "3"
+macmon = { version = "0.12", default-features = false }
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Значок у часов напрямую по D-Bus: без libappindicator программа с ней упала бы, а щелчок по значку не приходил бы.
+tauri = { version = "2", features = ["macos-private-api", "linux-ksni"] }
+zbus = "5"
+async-io = "2"
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await-macro"] }
+secret-service = { version = "5", features = ["rt-async-io-crypto-rust"] }
+x11rb = { version = "0.13", features = ["xtest", "xinput", "randr", "shape"] }
+arboard = { version = "3", default-features = false, features = ["image-data"] }

@@ -1,0 +1,32 @@
+name: Bug report · Ошибка
+description: Something does not work · Что-то не работает
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Write in English or Russian. **Everyone can see this page**: remove passwords, keys and personal details. · Пишите по-русски или по-английски. **Эту страницу видят все**: уберите пароли, ключи и личное."
+  - type: textarea
+    id: what
+    attributes: { label: What happened · Что случилось }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: How to repeat it · Как повторить }
+  - type: input
+    id: version
+    attributes: { label: Kira version · Версия Киры, placeholder: 1.7.0 }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: System · Система, placeholder: "macOS 26, aarch64" }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes: { label: Log, description: "Kira copies a cleaned log when you use “Report a bug”. Paste it here. · Кнопка «Сообщить о баге» копирует очищенный журнал. Вставьте его сюда.", render: text }
+  - type: checkboxes
+    id: read
+    attributes:
+      label: Before sending · Перед отправкой
+      options:
+        - label: I searched the existing reports and removed personal details · Похожих обращений не нашлось, личное я убрал
+          required: true

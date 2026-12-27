@@ -1,0 +1,11 @@
+# Внутренние записи и прежняя версия на Python в открытую копию не входят: rust/tools/export_public.sh
+/docs/task-state-*.md export-ignore
+/docs/guard export-ignore
+/src export-ignore
+/tests export-ignore
+/packaging export-ignore
+/pyproject.toml export-ignore
+/uv.lock export-ignore
+/THIRD_PARTY.md export-ignore
+/licenses/uv-*.txt export-ignore
+/docs/task-state* export-ignore

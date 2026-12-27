@@ -1,0 +1,126 @@
+# «Кира» на настоящей Windows: сборка, установка и проверка живой программы. x64 проверяется целиком; 32-разрядная собирается
+# и работает на той же Windows через WOW64, ARM64 — на компьютере с ARM: у них установка, проверка частей и запуск.
+name: windows
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Номер прогона, чей установщик проверить без новой сборки
+        default: ''
+      prev:
+        description: Номер прогона с прошлой версией — с неё проверяется обновление
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2025, target: x86_64-pc-windows-msvc, out: target/release, cache: win, name: Kira-windows, live: true }
+          - { arch: x86, runner: windows-2025, target: i686-pc-windows-msvc, out: target/i686-pc-windows-msvc/release, cache: wx86, name: Kira-windows-x86, live: false }
+          - { arch: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc, out: target/release, cache: warm64, name: Kira-windows-arm64, live: false }
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env: { ARCH: '${{ matrix.arch }}', TARGET: '${{ matrix.target }}', OUT: '${{ matrix.out }}', NAME: '${{ matrix.name }}' }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Готовый установщик
+        if: inputs.from != ''
+        env: { GH_TOKEN: '${{ github.token }}', FROM: '${{ inputs.from }}' }
+        run: gh run download "$FROM" -n "$NAME" -D old && mkdir -p "rust/$OUT/bundle/nsis" && cp $(find old -name '*-setup.exe') "rust/$OUT/bundle/nsis/"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: inputs.from == ''
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: ${{ matrix.cache }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: ${{ matrix.cache }}-
+      # Для 32-разрядной Windows сборщик sherpa-onnx библиотек сам не скачивает: берём их из того же выпуска и сверяем сумму.
+      - name: Библиотеки речи для x86
+        if: inputs.from == '' && matrix.arch == 'x86'
+        run: |
+          rustup target add "$TARGET"; mkdir -p "$RUNNER_TEMP/sherpa"; cd "$RUNNER_TEMP/sherpa"; F=sherpa-onnx-v1.13.8-win-x86-shared-MT-Release-lib
+          curl -sfLO "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/$F.tar.bz2"; echo "d0c4850d98693336a9e3446dc0969b32b599540830dd0b64c0368a0817d5d440  $F.tar.bz2" | sha256sum -c; tar xjf "$F.tar.bz2"
+          echo "SHERPA_ONNX_LIB_DIR=$(cygpath -w "$PWD/$F/lib")" >> "$GITHUB_ENV"
+      # Библиотека ring для ARM собирается только clang.
+      - name: Clang для ARM64
+        if: inputs.from == '' && matrix.arch == 'arm64'
+        run: |
+          export PATH="$PATH:/c/Program Files/LLVM/bin"; command -v clang || choco install llvm -y --no-progress; clang --version; echo 'C:\Program Files\LLVM\bin' >> "$GITHUB_PATH"
+      - name: Программа
+        if: inputs.from == ''
+        # Возможности, которых нет в открытой сборке, включает переменная репозитория: docs/open-source/auth.md.
+        env: { FEATURES: '${{ vars.KIRA_FEATURES }}' }
+        run: |
+          rustup update stable --no-self-update && rustc --version; cd rust; mkdir -p app/dll; rm -rf "$OUT/bundle" # из кэша приходит установщик прошлой версии
+          CROSS=''; if [ "$ARCH" = x86 ]; then CROSS="--target $TARGET"; fi
+          cargo build --release -p kira-core $CROSS
+          if [ -n "${SHERPA_ONNX_LIB_DIR:-}" ]; then D=$(cygpath "$SHERPA_ONNX_LIB_DIR"); else D=$(dirname "$(find target -path '*sherpa-onnx-prebuilt*' -name sherpa-onnx-c-api.dll | head -1)"); fi; cp "$D"/*.dll app/dll/; rm -f app/dll/*cxx*; ls -la app/dll
+          PATH="$PWD/app/dll:$PATH" cargo test --release -p kira-core --lib engine_ $CROSS -- --include-ignored --nocapture
+          npm install --global @tauri-apps/cli@2.13.1; cd app && tauri build ${FEATURES:+--features "$FEATURES"} $CROSS --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          # Имя, по которому человек поймёт, что скачивать.
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -1); cd "../$OUT/bundle/nsis"; mv ./*-setup.exe "Kira_${V}_windows_$ARCH-setup.exe"; ls -la; file ../../Kira.exe
+      - name: Защита подключений и настоящая смена маршрута
+        if: inputs.from == '' && matrix.live
+        run: |
+          cd rust; export PATH="$PWD/app/dll:$PATH"; cp app/dll/*.dll target/release/deps/ 2>/dev/null || true
+          cargo test --release -p kira-guard --test real_net -- --ignored --nocapture; cargo test --release -p kira-guard; cargo test --release -p kira-core --test guard_wire
+      # Сохраняем сразу после сборки: упавшая проверка не должна стоить двадцати минут в следующий раз.
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: inputs.from == ''
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: ${{ matrix.cache }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+      - name: Установка и проверка частей
+        env: { GH_TOKEN: '${{ github.token }}', PREV: '${{ inputs.prev }}' }
+        run: |
+          # Файлы прогона живут две недели. Нет прежнего установщика — обновление не проверяется, и об этом сказано вслух.
+          PREV_EXE=''; if [ "$ARCH" != x64 ]; then echo 'прежней версии для этого процессора ещё нет, обновление не проверяется'; elif gh run download "$PREV" -n Kira-windows -D prev; then PREV_EXE=$(cygpath -w "$(find "$PWD/prev" -name '*-setup.exe' | head -1)"); else echo '::warning::Обновление НЕ проверено: прежнего установщика больше нет, укажите в prev свежий прогон'; fi
+          H="$LOCALAPPDATA/Assistant"; mkdir -p "$H" shots; printf 'name = "Кира"\n\n[model]\nlight = "off"\nhard = "off"\n\n[voice]\nvoice = "f1"\nlog_requests = true\n' > "$H/settings.toml"
+          powershell -NoProfile -ExecutionPolicy Bypass -File rust/tools/setup_walk.ps1 "$(cygpath -w "rust/$OUT/bundle/nsis/"*-setup.exe)" shots
+          if [ -n "$PREV_EXE" ]; then powershell -NoProfile -ExecutionPolicy Bypass -File rust/tools/setup_walk.ps1 "$(cygpath -w "rust/$OUT/bundle/nsis/"*-setup.exe)" shots "$PREV_EXE"; fi
+          powershell -Command "Start-Process -Wait -FilePath (Get-Item rust/$OUT/bundle/nsis/*-setup.exe) -ArgumentList '/S'"; ls "$LOCALAPPDATA/Kira"
+          (notepad.exe &) ; sleep 4; KIRA_CHECK_INPUT=1 timeout 900 "$LOCALAPPDATA/Kira/Kira.exe" --check || echo "код $?"; cp "$H/check.txt" shots/ && cat "$H/check.txt"; taskkill //f //im notepad.exe || true
+          if [ "$ARCH" != x64 ]; then grep -q '^речь: Ok("Кира, открой калькулятор' "$H/check.txt" && grep -q '^английская речь: Ok(".*planets' "$H/check.txt" && grep -q '^ключ: Ok((false, true))' "$H/check.txt"; fi
+      - name: Программа запускается
+        if: '!matrix.live'
+        run: |
+          H="$LOCALAPPDATA/Assistant"; rm -f "$H/log.txt"; ("$LOCALAPPDATA/Kira/Kira.exe" &) ; sleep 45
+          powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$b=[Windows.Forms.SystemInformation]::VirtualScreen; \$i=New-Object Drawing.Bitmap \$b.Width,\$b.Height; [Drawing.Graphics]::FromImage(\$i).CopyFromScreen(\$b.X,\$b.Y,0,0,\$i.Size); \$i.Save('shots/01-main.png')" || true
+          cp "$H/log.txt" shots/; tail -30 "$H/log.txt"; tasklist //fi "imagename eq Kira.exe" | grep -i Kira.exe && ! grep -q сбой "$H/log.txt"
+      - name: Живая программа
+        if: matrix.live
+        run: |
+          H="$LOCALAPPDATA/Assistant"; mkdir pw && (cd pw && npm init -y >/dev/null && npm install playwright-core@1.56 >/dev/null)
+          printf '@echo off\r\nnode "%%~dp0fake_claude.mjs" %%*\r\n' > rust/tools/claude.cmd
+          echo yes > "$RUNNER_TEMP/claude-in"; (node rust/tools/fake_chatgpt.mjs 5297 > shots/chatgpt.txt 2>&1 &)
+          export KIRA_CLAUDE="$(cygpath -w rust/tools/claude.cmd)" FAKE_CLAUDE_IN="$(cygpath -w "$RUNNER_TEMP/claude-in")" KIRA_CHATGPT=http://127.0.0.1:5297 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333"
+          sed -i 's/^cli = .*//; s/^\[model\]/[model]\ncli = "claude-haiku-5-5"/' "$H/settings.toml"
+          # Программе с правами администратора WebView2 может не отдать порт из переменной среды, поэтому задаём его и через реестр.
+          powershell -NoProfile -Command "New-Item -Force 'HKLM:/SOFTWARE/Policies/Microsoft/Edge/WebView2/AdditionalBrowserArguments' | Set-ItemProperty -Name 'Kira.exe' -Value '--remote-debugging-port=9333'"
+          ("$LOCALAPPDATA/Kira/Kira.exe" &) ; r=0; PW="$PWD/pw" node rust/tools/win_flow.mjs shots || r=$?; cp "$H/log.txt" "$H/settings.toml" shots/; tail -60 "$H/log.txt"
+          grep -q '^английская речь: Ok(".*planets' "$H/check.txt" || { echo 'НЕТ английский голос'; r=1; }; exit $r
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            rust/${{ matrix.out }}/bundle/nsis/*-setup.exe
+            shots
+          retention-days: 14
+      # Человеку — один файл без архива.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: rust/${{ matrix.out }}/bundle/nsis/*-setup.exe
+          archive: false
+          retention-days: 14

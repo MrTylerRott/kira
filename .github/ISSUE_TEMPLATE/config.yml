@@ -1,0 +1,6 @@
+# Пустые обращения закрыты: форма отсекает спам и сразу даёт то, что нужно для разбора.
+blank_issues_enabled: false
+contact_links:
+  - name: Vulnerability · Уязвимость
+    url: https://github.com/MrTylerRott/kira/security/advisories/new
+    about: Private report, only the maintainer sees it. · Закрытое сообщение, его видит только автор.

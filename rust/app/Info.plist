@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleDisplayName</key><string>Кира</string>
+  <key>NSMicrophoneUsageDescription</key><string>Кира слушает своё имя и ваши просьбы. Звук не записывается и не покидает Mac.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Чтобы выключать и перезагружать Mac по вашей просьбе.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Чтобы искать файлы, о которых вы просите.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Чтобы искать файлы и отвечать по вашим документам.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Чтобы искать файлы, о которых вы просите.</string>
+</dict></plist>

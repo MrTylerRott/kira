@@ -1,0 +1,47 @@
+[package]
+name = "kira-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ядро «Киры»: речь, команды, защита, модели, оценка железа"
+
+[features]
+# Вход в Claude по токену из `claude setup-token`. Правила Anthropic не разрешают сторонним программам хранить такие токены,
+# поэтому в сборку для всех эта возможность не входит: docs/open-source/auth.md.
+claude-token = []
+
+[dependencies]
+kira-guard = { path = "../guard" }
+serde.workspace = true
+serde_json.workspace = true
+fancy-regex = "0.14"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "native-tls"] }
+sha2 = "0.10"
+toml_edit = "0.22"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+bzip2 = "0.4"
+tar = { version = "0.4", default-features = false }
+cpal = "0.15"
+sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
+rand = "0.8"
+log = "0.4"
+rust-stemmers = "1.2"
+pdf-extract = "0.9"
+encoding_rs = "0.8"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+flate2 = "1"
+zstd = { version = "0.13", default-features = false }
+ring = "0.17"
+# Живой голос считает та же библиотека, что и речь: она уже лежит рядом с программой.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-23"] }
+sherpa-onnx = { version = "=1.13.8", default-features = false, features = ["shared"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+
+
+[dev-dependencies]
+tempfile = "3"
