@@ -1518,3 +1518,20 @@ fn volume_changes_once() {
     assert!(x.srv.body(x.srv.asked().len() - 1).contains("уже изменена"));
     assert_eq!(x.last(), "Стало вдвое тише.");
 }
+
+#[test]
+fn a_chat_opened_is_not_a_message_sent() {
+    // Открыла чат и сказала «отправила»: возвращаем, во второй раз говорим правду.
+    let lie = "done \"Отправила Анне сообщение: «Я опоздаю».\"";
+    let x = helper(&["press tab", lie, lie], false);
+    x.a.command("отправь Анне сообщение, что я опоздаю");
+    assert!(wait(|| !x.view.answers.lock().unwrap().is_empty()));
+    assert!(x.last().starts_with("Сообщение не отправлено"), "{}", x.last());
+    // Набрала, но не нажала Enter: тоже не отправлено.
+    let x = helper(&["type \"Я опоздаю\"", lie, lie], false);
+    *x.os.focus.lock().unwrap() = ("Сообщение".into(), "Edit".into(), false);
+    x.a.command("отправь Анне сообщение, что я опоздаю");
+    assert!(wait(|| !x.view.answers.lock().unwrap().is_empty()));
+    assert!(x.srv.body(x.srv.asked().len() - 1).contains("только набран"));
+    assert!(x.last().starts_with("Сообщение не отправлено"), "{}", x.last());
+}

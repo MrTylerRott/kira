@@ -5184,6 +5184,10 @@
 "Nothing was changed, I only looked. The model answered: {}"
 ],
 [
+"Сообщение не отправлено. Ответ модели: {}",
+"The message was not sent. The model answered: {}"
+],
+[
 "Не понял, что сделать. Скажите иначе.",
 "I did not understand what to do. Say it differently."
 ],

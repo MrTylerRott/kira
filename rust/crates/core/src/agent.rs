@@ -285,6 +285,8 @@ impl Agent {
         let (mut mine, mut searched, mut moved, mut nudged) = (false, false, false, false);
         // touched — было хоть одно дело, которое что-то меняет; warned — уже сказали, что менять ещё не начинали.
         let (mut touched, mut warned) = (!done.is_empty(), false);
+        // Текст набран; и его (или готовое письмо) отправили клавишей или щелчком.
+        let (mut typed, mut sent) = (!done.is_empty(), !done.is_empty());
         // В каком ходе менялась громкость. Модель каждый раз видит просьбу заново и убавляла бы снова и снова.
         let mut loud: Option<usize> = None;
         for round in 0..ROUNDS {
@@ -375,6 +377,16 @@ impl Agent {
                                 acted = true;
                                 break 'turn;
                             }
+                            // Говорит «отправила», а текст не набран или остался в поле: человек будет думать, что сообщение ушло.
+                            if !sent && says_sent(t) && wants_send(request) {
+                                if warned {
+                                    return Ok(reply(&format!("Сообщение не отправлено. Ответ модели: {t}"), End::Failed, &done));
+                                }
+                                warned = true;
+                                done.push(format!("done -> не принято: сообщение не отправлено, {}", if typed { "текст только набран. Отправь: press enter или click по кнопке отправки" } else { "текст даже не набран. Набери его через type и отправь через press enter" }));
+                                acted = true;
+                                break 'turn;
+                            }
                             return Ok(reply(if t.is_empty() { "Готово." } else { t }, End::Ok, &done));
                         }
                         _ => {}
@@ -438,6 +450,15 @@ impl Agent {
                         Act::Run { script, admin, .. } => crate::system::judge_here(script, *admin) != crate::system::Script::Read,
                         _ => true,
                     };
+                    if r.ok {
+                        match &a.act {
+                            Act::Type(_) => (typed, sent) = (true, false),
+                            Act::Press(k) => sent |= k.to_lowercase().contains("enter"),
+                            Act::Click { name, .. } => sent |= typed || crate::ru::is(crate::rx!(r"(?<!\w)(?:отправ\w*|ответить|send|reply|submit)(?!\w)"), &norm(name)),
+                            Act::Run { script, admin, .. } => sent |= crate::system::judge_here(script, *admin) != crate::system::Script::Read,
+                            _ => {}
+                        }
+                    }
                     acted = true;
                     misses += usize::from(!r.ok);
                     searched |= matches!(a.act, Act::Search(_));
@@ -498,6 +519,16 @@ fn wants_change(request: &str) -> bool {
     // По-английски глагол и вопрос выглядят одинаково: «when did I last restart» — не просьба.
     let asks = crate::ru::is(crate::rx!(r"^(?:when|what|what's|which|did|is|are|was|were|do|does|has|have|why|how|where|who|когда|какая|какой|какие|почему|сколько)(?!\w)"), &s);
     !asks && crate::ru::is(crate::rx!(r"(?<!\w)(?:переимену|удал|перемест|перенес|созда|скопиру|(?:за|рас)паку|очист|установ|обнов|измен|поменя|(?:пере)?запуст|останов|заверш|включ|выключ|отключ|синхронизиру)(?:й|и|ь)(?:те)?(?!\w)|(?:^|(?<!\w)(?:please|you|and|then|to) )(?:rename|delete|remove|move|create|copy|zip|unzip|empty|install|uninstall|update|change|restart|stop|turn (?:on|off)|enable|disable)(?!\w)"), &s)
+}
+
+/// Просят что-то отправить человеку.
+fn wants_send(request: &str) -> bool {
+    crate::ru::is(crate::rx!(r"(?<!\w)(?:отправ(?:ь|ьте|ить)|пошли(?:те)?|послать|напиши(?:те)?|написать|ответь(?:те)?|ответить|передай(?:те)?|send|reply|message|text|write|tell)(?!\w)"), &norm(request))
+}
+
+/// Говорит, что сообщение ушло.
+fn says_sent(t: &str) -> bool {
+    crate::ru::is(crate::rx!(r"(?<!не )(?<!not )(?<!\w)(?:отправил[аи]?|отправлен[оаы]?|послал[аи]?|ответил[аи]?|sent|replied)(?!\w)"), &norm(t))
 }
 
 /// Говорит, что дело сделано. Честное «не удалось», «уже» и «нет» сюда не входят.
