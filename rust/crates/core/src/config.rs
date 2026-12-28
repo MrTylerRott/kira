@@ -7,7 +7,7 @@ use toml_edit::{value, DocumentMut, Item, Table};
 pub const DEFAULT: &str = r#"# Настройки «Киры». Всё это меняется в окне программы.
 
 # Номер формата этого файла: по нему программа обновляет настройки прежних версий.
-format = 3
+format = 4
 
 # Имя, на которое откликается помощник.
 name = "Кира"
@@ -51,7 +51,7 @@ allow_remote = false
 [voice]
 microphone = ""
 speak = true
-# Голос: maria, anna, olga, elena — женские; maxim, pavel, andrei, ivan — мужские; f1 … f5 и dmitri — прежние.
+# Русский голос: maria, anna, olga, elena — женские; maxim, pavel, andrei, ivan — мужские.
 voice = "maria"
 # Голос для английских ответов: heart, bella, sarah, emma — женские; michael, fenrir, puck, george — мужские.
 voice_en = "heart"
@@ -100,13 +100,13 @@ documents = []
 owner_level = "m"
 "#;
 
-/// Настройка -> подпись и номер голоса внутри модели. Первые восемь — живые, с верными ударениями и интонацией.
-pub const VOICES: [(&str, &str, i32); 14] = [
+/// Русские голоса: настройка -> подпись и номер голоса внутри модели.
+pub const VOICES: [(&str, &str, i32); 8] = [
     ("maria", "Мария", 33), ("anna", "Анна", 18), ("olga", "Ольга", 53), ("elena", "Елена", 2),
     ("maxim", "Максим", 23), ("pavel", "Павел", 7), ("andrei", "Андрей", 12), ("ivan", "Иван", 25),
-    ("f1", "Прежний женский 1", 0), ("f2", "Прежний женский 2", 1), ("f3", "Прежний женский 3", 2), ("f4", "Прежний женский 4", 3), ("f5", "Прежний женский 5", 4),
-    ("dmitri", "Прежний мужской", 0),
 ];
+/// Запасные голоса без ударений по словарю. В настройках их нет: говорят, пока русский голос не скачался.
+pub const SPARE: [(&str, i32); 6] = [("f1", 0), ("f2", 1), ("f3", 2), ("f4", 3), ("f5", 4), ("dmitri", 0)];
 pub fn man(voice: &str) -> bool {
     ["maxim", "pavel", "andrei", "ivan", "dmitri", "michael", "fenrir", "puck", "george"].contains(&voice)
 }
@@ -118,9 +118,9 @@ pub const VOICES_EN: [(&str, &str, i32, bool); 8] = [
 pub fn english(voice: &str) -> bool {
     VOICES_EN.iter().any(|v| v.0 == voice)
 }
-/// Голос из новой модели.
+/// Русский голос из настроек, а не запасной.
 pub fn alive(voice: &str) -> bool {
-    VOICES.iter().take(8).any(|v| v.0 == voice)
+    VOICES.iter().any(|v| v.0 == voice)
 }
 
 /// Прозрачнее этого текст ответа не бывает: иначе его не найти.

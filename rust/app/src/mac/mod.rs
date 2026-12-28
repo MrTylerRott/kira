@@ -541,11 +541,12 @@ impl Desktop for Desk {
 
     fn volume(&self, op: &str, value: u32) -> Res<()> {
         let now = || self.level().map_or(50, |l| l.0);
+        let step = if value == 0 { 10 } else { value };
         match op {
             "set" => script(&[&format!("set volume output volume {value}"), "set volume output muted false"]),
             "mute" => script(&["set volume output muted (not (output muted of (get volume settings)))"]),
-            "up" => script(&[&format!("set volume output volume {}", (now() + 10).min(100))]),
-            _ => script(&[&format!("set volume output volume {}", now().saturating_sub(10))]),
+            "up" => script(&[&format!("set volume output volume {}", (now() + step).min(100))]),
+            _ => script(&[&format!("set volume output volume {}", now().saturating_sub(step))]),
         }.map(drop)
     }
     fn media(&self, op: &str) -> Res<()> {

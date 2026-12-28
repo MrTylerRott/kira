@@ -15,7 +15,7 @@ const KEEP: usize = 5;
 type Step = fn(&Path, &mut DocumentMut) -> Result<(), String>;
 
 /// Шаг N переводит данные из формата N в формат N+1. Старые шаги не менять и не удалять: кто-то обновится и с них.
-const STEPS: [Step; 3] = [
+const STEPS: [Step; 4] = [
     // 0 -> 1: версии 0.x на Python и первые сборки 1.0. Адрес Strata по умолчанию был неверным, плашка стала кружком.
     |_, d| {
         if d.get("model").and_then(|m| m.get("url")).and_then(Item::as_str) == Some("http://127.0.0.1:8080/v1") {
@@ -39,6 +39,17 @@ const STEPS: [Step; 3] = [
     |_, d| {
         if let Some(v) = d.get_mut("voice").and_then(Item::as_table_mut).filter(|v| v.get("voice").and_then(Item::as_str) == Some("anna")) {
             v.insert("voice", value("maria"));
+        }
+        Ok(())
+    },
+    // 3 -> 4: «прежних» голосов в списке больше нет, вместо них — новые того же пола.
+    |_, d| {
+        if let Some(v) = d.get_mut("voice").and_then(Item::as_table_mut) {
+            match v.get("voice").and_then(Item::as_str) {
+                Some("f1" | "f2" | "f3" | "f4" | "f5") => drop(v.insert("voice", value("maria"))),
+                Some("dmitri") => drop(v.insert("voice", value("maxim"))),
+                _ => {}
+            }
         }
         Ok(())
     },

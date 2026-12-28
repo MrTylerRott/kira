@@ -102,6 +102,7 @@ pub trait Desktop: Send + Sync {
     fn press(&self, keys: &str) -> Res<()>;
     fn type_text(&self, text: &str) -> Res<()>;
     fn scroll(&self, up: bool, pages: f64) -> Res<()>;
+    /// set — столько процентов; up и down — на столько, 0 — обычный шаг в 10 %; mute.
     fn volume(&self, op: &str, value: u32) -> Res<()>;
     fn media(&self, op: &str) -> Res<()>;
     fn window(&self, op: &str) -> Res<()>;

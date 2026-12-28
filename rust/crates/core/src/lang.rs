@@ -67,6 +67,73 @@ pub fn reads_english(text: &str, talk: bool) -> bool {
     if talk { n > 0 && n >= ru } else { ru == 0 && n >= 3 }
 }
 
+/// Служебные английские слова: в названиях вроде «Google Chrome Remote Desktop» их нет, а в связной речи без них никак.
+const GLUE: &str = " a an the and or but of in on at to for from with without by as into over under up down out off so no nor if than all some any his her their he she him they them been being had has have my your more most very just also never always one ";
+/// Похоже ли на связную английскую речь, а не на название.
+fn speech(run: &[String]) -> bool {
+    run.len() >= 3 && run.iter().any(|w| [GLUE, TALKS].iter().any(|l| l.contains(&format!(" {} ", w.replace('’', "'")))))
+}
+
+/// Делит ответ на куски по языку: английский стих внутри русского ответа читает английский голос, а не русский с акцентом.
+/// true — английским. Название из одного-двух слов остаётся в своей фразе: ради него голос не меняем.
+pub fn by_tongue(phrases: Vec<String>, talk: bool) -> Vec<(bool, String)> {
+    let (mut out, mut was): (Vec<(bool, String)>, bool) = (vec![], talk);
+    for p in phrases {
+        for (en, s) in parts(&p, talk, was) {
+            was = en;
+            out.push((en, s));
+        }
+    }
+    out
+}
+
+/// Одна фраза. was — на каком языке кончилась прошлая: короткая строчка стиха «Little star» читается тем же голосом.
+fn parts(p: &str, talk: bool, was: bool) -> Vec<(bool, String)> {
+    let ru = p.split(|c: char| !c.is_alphabetic()).filter(|w| w.chars().any(russian)).count();
+    let n = words(p).len();
+    if n == 0 || ru == 0 {
+        return vec![(reads_english(p, talk) || n > 0 && was, p.into())];
+    }
+    if talk && !reads_english(p, true) {
+        return vec![(false, p.into())]; // в английском разговоре сказано по-русски: «Открываю свой Chrome»
+    }
+    // Слова одного языка подряд; числа и знаки — вместе с тем, что перед ними.
+    let mut runs: Vec<(bool, usize, usize, Vec<String>)> = vec![];
+    for m in rx!(r"[^\W\d_]+(?:['’-][^\W\d_]+)*").find_iter(p).flatten() {
+        let en = !has_russian(m.as_str());
+        match runs.last_mut() {
+            Some(r) if r.0 == en => {
+                r.2 = m.end();
+                r.3.push(m.as_str().to_lowercase());
+            },
+            _ => runs.push((en, m.start(), m.end(), vec![m.as_str().to_lowercase()])),
+        }
+    }
+    let whole = talk;
+    // Отдельно читаем только связную речь на другом языке, чем вся фраза.
+    let own = |r: &(bool, usize, usize, Vec<String>)| if talk { !r.0 && r.3.len() >= 2 } else { r.0 && speech(&r.3) };
+    let (mut out, mut from): (Vec<(bool, String)>, usize) = (vec![], 0);
+    let mut put = |en: bool, s: &str| {
+        // Знаки и кавычки на стыке голосу не нужны, а точка в конце нужна.
+        let s = s.trim_start_matches(|c: char| !c.is_alphanumeric()).trim_end_matches(|c: char| c.is_whitespace() || "«“„\"(—–-:".contains(c));
+        if s.chars().any(char::is_alphanumeric) {
+            out.push((en, s.to_string()));
+        }
+    };
+    for r in runs.iter().filter(|r| own(r)) {
+        put(whole, &p[from..r.1]);
+        // Знак конца фразы уходит с ней.
+        let tail = p[r.2..].chars().take_while(|c| ".!?…,;".contains(*c)).map(char::len_utf8).sum::<usize>();
+        put(!whole, &p[r.1..r.2 + tail]);
+        from = r.2 + tail;
+    }
+    if from == 0 {
+        return vec![(whole, p.into())];
+    }
+    put(whole, &p[from..]);
+    out
+}
+
 /// Просьба сменить язык разговора: «говори со мной по-английски», «let's speak English». Some(true) — на английский.
 pub fn asked(text: &str) -> Option<bool> {
     let s = crate::ru::norm(text).replace('-', " ");
@@ -177,6 +244,18 @@ mod tests {
         for (t, want) in [("Открой Google Chrome", Some(false)), ("What time is it?", Some(true)), ("YouTube", None), ("Google Chrome", None), ("google chrome", None), ("Visual Studio Code.", None), ("visual studio code", None), ("Play Market", None), ("Adobe Photoshop", None), ("Counter Strike Global Offensive", None), ("Need for Speed", None), ("Good morning", Some(true)), ("Good morning, Kira", Some(true)), ("Kira, good evening", Some(true)), ("Good night", Some(true)), ("Sorry, Kira", Some(true)), ("Okay thanks", Some(true)), ("Got it", Some(true)), ("Never mind", Some(true)), ("Bye, Kira", Some(true)), ("Weather in London", Some(true)), ("Weather tomorrow", Some(true)), ("Happy New Year", Some(true)), ("Volume up", Some(true)), ("Good Omens", None), ("Weather Channel", None), ("Volume Mixer", None), ("Kira, open Chrome", Some(true)), ("Kira, stop", Some(true)), ("Kira, hello", Some(true)), ("Kira, Google Chrome", None), ("Kira", None), ("Never Alone", None), ("Microsoft Word", None), ("Open Chrome", Some(true)), ("Google Drive", None), ("thank you", Some(true)), ("Turn it up", Some(true)), ("Weather in London tomorrow morning", Some(true)), ("What’s up", Some(true)), ("hello", Some(true)), ("12:30", None), ("", None), ("Kira, how are you", Some(true))] {
             assert_eq!(english(t), want, "{t}");
         }
+        let by = |p: &[&str], talk| by_tongue(p.iter().map(|x| x.to_string()).collect(), talk).into_iter().map(|(en, s)| format!("{}{s}", if en { "EN " } else { "" })).collect::<Vec<_>>();
+        // Стих внутри русского ответа читает английский голос, вместе с короткими строчками.
+        assert_eq!(by(&["Вот стих Фроста: «Two roads diverged in a yellow wood, and sorry I could not travel both.» Красиво?"], false), ["Вот стих Фроста", "EN Two roads diverged in a yellow wood, and sorry I could not travel both.", "Красиво?"]);
+        assert_eq!(by(&["Конечно.", "Twinkle, twinkle, little star,", "How I wonder", "What you are!", "Little star.", "Понравилось?"], false), ["Конечно.", "EN Twinkle, twinkle, little star,", "EN How I wonder", "EN What you are!", "EN Little star.", "Понравилось?"]);
+        assert_eq!(by(&["«The Road Not Taken» — это про выбор."], false), ["EN The Road Not Taken", "это про выбор."]);
+        // Названия остаются в своей фразе.
+        for s in ["Открываю Google Chrome Remote Desktop.", "Скачай Visual Studio Code и Git.", "В Spotify играет Queen, 3 песни.", "Google Chrome."] {
+            assert_eq!(by(&[s], false), [s]);
+        }
+        // И наоборот: русская фраза внутри английского разговора.
+        assert_eq!(by(&["You say “добрый вечер” in the evening."], true), ["EN You say", "добрый вечер", "EN in the evening."]);
+        assert_eq!(by(&["Opening Телеграм.", "Открываю свой Chrome."], true), ["EN Opening Телеграм.", "Открываю свой Chrome."]);
         assert!(reads_english("Opening the calculator.", false) && !reads_english("Google Chrome.", false) && reads_english("Done.", true) && reads_english("Opening Телеграм.", true) && !reads_english("Открываю свой Chrome.", true) && !reads_english("12:30", true));
     }
     #[test]

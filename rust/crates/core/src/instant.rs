@@ -4,7 +4,7 @@
 //! («открой почту и ответь Анне»), уходит модели.
 
 use crate::actions::{Act, Action};
-use crate::ru::{caps, is, norm, number, NUM};
+use crate::ru::{caps, is, norm, number, COUNT, NUM};
 use crate::rx;
 use fancy_regex::Regex;
 use std::sync::LazyLock;
@@ -104,6 +104,33 @@ macro_rules! with_num {
     };
 }
 with_num!(VOLUME, r"^(?:сделай |поставь |установи )?(?:громкость|звук)(?: на)? ({NUM})(?:\s*процент\w*)?$");
+/// Чья громкость. Программу здесь не называют: «сделай тише в Спотифай» понимает модель.
+const WHOSE: &str = r"(?:(?:общую |системную )?(?:громкость|звук)(?: (?:(?:на |у )?(?:компьютер[аеу]?|комп[аеу]?|ноутбук[аеу]?|пк|винд\w*|мак[аеу]?)|системы|в системе|в колонках|колонок))?)";
+static VOLUME_OF: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"^(?:(?:сделай|поставь|установи|убавь|уменьши|снизь|понизь|опусти|сбавь|прибавь|увеличь|добавь|повысь|подними) )?{WHOSE}(?: (?:до|на|на уровень|на уровне))? ({})(?: процент\w*)?$", *COUNT)).unwrap());
+static LOUDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(
+    r"^(?:(?:сделай|поставь|пусть будет) )?(?:(?:чуть|немного|еще|слегка|чуть чуть) )*(?:({WHOSE}) )?(?:(?:чуть|немного|еще|слегка|чуть чуть) )*(?:на ({n})(?: процент\w*)? )?(?:(?:по)?(тише|громче)|(?:по)?(меньше|ниже|больше|выше))(?: ({WHOSE}))?(?: на ({n})(?: процент\w*)?)?$", n = *COUNT)).unwrap());
+static MOVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"^(?:(убавь|уменьши|снизь|понизь|опусти|сбавь)|прибавь|увеличь|добавь|повысь|подними)(?: (?:чуть|немного|еще|слегка|чуть чуть))* {WHOSE}(?: (?:чуть|немного|еще|слегка|чуть чуть))*(?: на ({})(?: процент\w*)?)?$", *COUNT)).unwrap());
+
+/// «Сделай громкость компьютера на 10 % тише», «прибавь звук на двадцать», «громкость компьютера 30». Без числа шаг обычный.
+fn volume(s: &str) -> Option<Act> {
+    let step = |down: bool, n: Option<u32>| match n {
+        Some(n) if n > 100 => None,
+        n => Some(Act::Volume { op: if down { "down" } else { "up" }, value: n.unwrap_or(0) }),
+    };
+    if let Some(m) = caps(&MOVE, s) {
+        return step(m.get(1).is_some(), m.get(2).and_then(|x| number(x.as_str())));
+    }
+    if let Some(m) = caps(&LOUDER, s) {
+        let word = m.get(3).or(m.get(4))?.as_str();
+        // «Ниже» и «меньше» сами по себе не про звук.
+        if m.get(3).is_none() && m.get(1).is_none() && m.get(5).is_none() {
+            return None;
+        }
+        return step(["тише", "меньше", "ниже"].contains(&word), m.get(2).or(m.get(6)).and_then(|x| number(x.as_str())));
+    }
+    let m = caps(&VOLUME_OF, s)?;
+    number(&m[1]).filter(|v| *v <= 100).map(|value| Act::Volume { op: "set", value })
+}
 with_num!(TIMER, r"^(?:поставь |установи |запусти |заведи )?таймер(?: на)? (?:({NUM})\s*)?(полчаса|секунд\w*|минут\w*|час\w*)$");
 with_num!(REMIND, r"^напомни(?: мне)? через (?:({NUM})\s*)?(полчаса|секунд\w*|минут\w*|час\w*)(?: что| о том что|)? (.+)$");
 
@@ -172,6 +199,9 @@ fn match_ru(text: &str) -> Option<Action> {
     if let Some(m) = caps(&VOLUME, &s) {
         let v = number(&m[1])?;
         return if v <= 100 { ok(Act::Volume { op: "set", value: v }) } else { None };
+    }
+    if let Some(a) = volume(&s) {
+        return ok(a);
     }
     if let Some(m) = caps(&TIMER, &s) {
         return ok(Act::Timer { seconds: seconds(m.get(1).map(|x| x.as_str()), &m[2])?, label: String::new() });
@@ -243,4 +273,26 @@ pub fn bye(s: &str) -> bool {
 }
 pub fn repeat(s: &str) -> bool {
     is(rx!(r"^(?:повтори|что ты сказал|еще раз повтори)$"), s) || crate::en::repeat(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn volume_by_steps() {
+        let v = |op, value| Some(Act::Volume { op, value });
+        let a = |t: &str| match_(t).map(|x| x.act);
+        for (say, want) in [
+            ("Сделай громкость компьютера на 10% тише", v("down", 10)), ("Сделай громкость компьютера на десять процентов тише.", v("down", 10)), ("сделай на 10 процентов тише", v("down", 10)), ("Сделай тише на 10%", v("down", 10)),
+            ("громкость компьютера на 10 процентов меньше", v("down", 10)), ("сделай звук на компьютере на 20 процентов громче", v("up", 20)), ("Убавь громкость на 10", v("down", 10)), ("убавь громкость компьютера на 10 процентов", v("down", 10)),
+            ("прибавь звук на двадцать процентов", v("up", 20)), ("уменьши громкость компьютера", v("down", 0)), ("сделай громкость компьютера тише", v("down", 0)), ("сделай чуть тише", v("down", 0)), ("сделай звук потише", v("down", 0)), ("немного громче", v("up", 0)),
+            ("громкость компьютера 30", v("set", 30)), ("сделай громкость компьютера на 30 процентов", v("set", 30)), ("убавь громкость до 20 процентов", v("set", 20)), ("подними громкость до 80", v("set", 80)), ("громкость 40", v("set", 40)), ("тише", v("down", 0)),
+        ] {
+            assert_eq!(a(say), want, "{say}");
+        }
+        // Не громкость компьютера или не про неё.
+        for say in ["сделай тише в спотифай", "сделай громкость в спотифай на 10 процентов тише", "убавь громкость на 300", "меньше", "сделай на 10 процентов меньше", "говори тише и медленнее"] {
+            assert!(!matches!(a(say), Some(Act::Volume { .. })), "{say}: {:?}", a(say));
+        }
+    }
 }

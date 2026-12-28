@@ -2,13 +2,15 @@
 use kira_core::{config, extras, migrate};
 
 /// Файлы настроек, какими их оставляли прежние версии. Новую версию выпустили — добавить её файл сюда.
-const OLD: [(&str, &str); 7] = [
+const OLD: [(&str, &str); 9] = [
     ("0.1.0", "name = \"Ассистент\"\n[model]\nurl = \"http://127.0.0.1:8080/v1\"\nmodel = \"\"\n[voice]\nmicrophone = \"Focusrite, Windows WASAPI\"\nspeak = true\n"),
     ("0.4.0", "# мой комментарий\nname = \"Кира\"\n[model]\nurl = \"\"\nlight = \"on\"\nhard = \"think\"\nlight_file = 'D:\\Models\\q.gguf'\n[voice]\nvoice = \"dmitri\"\nspeed = 1.3\n[safety]\nconfirm_seconds = 30\n"),
     ("1.0 без кружка", "name = \"Кира\"\n[voice]\nvoice = \"f3\"\n[ui]\ntheme = \"dark\"\npill = false\n"),
     ("1.0 с возможностями", "name = \"Мия\"\n[model]\nlight = \"off\"\n[ui]\norb = \"auto\"\norb_at = [100, 200]\n[extra]\non = [\"memory\", \"reminders\"]\ndocuments = ['D:\\Docs']\n"),
     ("1.4.0", "format = 2\nname = \"Кира\"\n[model]\ncli = \"codex/gpt-6.2-sol\"\n[voice]\nvoice = \"anna\"\n"),
     ("1.4.0, голос выбран", "format = 2\nname = \"Кира\"\n[voice]\nvoice = \"olga\"\n"),
+    ("1.7.0", "format = 3\nname = \"Кира\"\n[voice]\nvoice = \"dmitri\"\nvoice_en = \"emma\"\n"),
+    ("1.7.0, голос выбран", "format = 3\nname = \"Кира\"\n[voice]\nvoice = \"ivan\"\n"),
     ("с чужими строками", "name = \"Кира\"\nmystery = 5\n[future]\nthing = \"да\"\n[voice]\nspeak = false\n"),
 ];
 
@@ -34,7 +36,9 @@ fn any_old_version_updates_at_once() {
             "0.4.0" => assert!(c.voice == "maxim" && c.speed == 1.3 && c.confirm_seconds == 30.0 && c.light == "on" && c.light_file.ends_with("q.gguf") && now.contains("мой комментарий")),
             "1.4.0" => assert!(c.voice == "maria" && c.cli == "codex/gpt-6.2-sol"),
             "1.4.0, голос выбран" => assert_eq!(c.voice, "olga"),
-            "1.0 без кружка" => assert!(c.voice == "f3" && c.orb == "tray" && c.theme == "dark" && !now.contains("pill")),
+            "1.7.0" => assert!(c.voice == "maxim" && c.voice_en == "emma"),
+            "1.7.0, голос выбран" => assert_eq!(c.voice, "ivan"),
+            "1.0 без кружка" => assert!(c.voice == "maria" && c.orb == "tray" && c.theme == "dark" && !now.contains("pill")),
             "1.0 с возможностями" => assert!(c.name == "Мия" && c.has("memory") && c.has("reminders") && !c.has("game") && c.orb_at == Some((100, 200)) && c.docs.len() == 1),
             _ => assert!(!c.speak && now.contains("mystery = 5") && now.contains("thing = \"да\"")),
         }

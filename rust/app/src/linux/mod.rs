@@ -403,7 +403,8 @@ impl Desktop for Desk {
 
     fn volume(&self, op: &str, value: u32) -> Res<()> {
         let now = || self.level().map_or(50, |l| l.0);
-        let to = match op { "set" => value.min(100), "up" => (now() + 10).min(100), _ => now().saturating_sub(10) };
+        let step = if value == 0 { 10 } else { value };
+        let to = match op { "set" => value.min(100), "up" => (now() + step).min(100), _ => now().saturating_sub(step) };
         let (part, pct) = (format!("{:.2}", to as f64 / 100.0), format!("{to}%"));
         let wp = |a: &[&str]| run("wpctl", a).is_some();
         let pa = |a: &[&str]| run("pactl", a).is_some();

@@ -11,12 +11,12 @@ const E = '0x9e39F1aaBFf8Eb654eea6424959CE16e0495215D', WANT = [['USDT', 'TRC20'
 try {
   await call('guard_first', { on: false }).catch(() => {}); await p.goto(url); await p.locator('.nav').first().waitFor();
   // -- только что поставлена: голос Мария, про Strata ни слова
-  ok((await call('state')).cfg.voice === 'maria', 'голос по умолчанию: ' + (await call('state')).cfg.voice); const v = (await call('choices')).voices; ok(v[0].name === 'Мария', 'и первый в списке: ' + v[0].name);
+  ok((await call('state')).cfg.voice === 'maria', 'голос по умолчанию: ' + (await call('state')).cfg.voice); const v = (await call('choices')).voices; ok(v[0].name === 'Мария, женский', 'и первый в списке: ' + v[0].name);
   const told = await until(async () => (await call('state')).told, 30); ok(told && !/Strata/i.test(told), 'на главной: ' + told); await shot('a-kira');
   for (const t of ['Кира', 'Модели', 'Настройки', 'Монитор', 'Возможности']) { await nav(t); await p.waitForTimeout(900); const s = await p.locator('.app').innerText(); ok(!/Strata/i.test(s.replace(/Значки — из Strata \(MIT\)/, '')), `раздел «${t}»: о Strata не говорит`); ok(!/Codex|Claude Code/.test(s), `раздел «${t}»: Codex и Claude Code не просит`); }
   await call('set', { key: 'light', value: 'off' }).catch(() => {}); await call('set', { key: 'easy', value: 'strata:' }); await nav('Настройки'); await p.waitForTimeout(900); ok(/Не выбрана/.test(await p.getByLabel('Голосовые команды', { exact: true }).locator('option:checked').innerText()), 'модель не выбрана: так и написано');
   // -- донаты
-  await nav('Donations'); await p.locator('.donate').waitFor(); const last = p.locator('.nav').last(); ok(await last.innerText() === 'Donations' && /usdt\.svg/.test(await last.locator('img').getAttribute('src')), 'пункт меню «Donations» со значком USDT');
+  await nav('Donations'); await p.locator('.donate').waitFor(); const last = p.locator('.nav:has(~ .grow)').last(); ok(await last.innerText() === 'Donations' && /usdt\.svg/.test(await last.locator('img').getAttribute('src')), 'пункт меню «Donations» со значком USDT');
   const txt = await p.locator('.body').innerText(); ok(/полностью бесплатная/.test(txt) && /благодарны любым вашим донатам/.test(txt) && /продолжать развивать сервис/.test(txt), 'текст о бесплатности и донатах');
   const coins = p.locator('.coin'); ok(await coins.count() === 7 && await coins.first().getAttribute('aria-checked') === 'true', 'семь адресов, открыт первый');
   for (let i = 0; i < WANT.length; i++) { const [name, net, to, logo] = WANT[i], c = coins.nth(i); if (i) await c.click(); await p.waitForTimeout(120);

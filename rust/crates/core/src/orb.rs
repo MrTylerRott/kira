@@ -19,8 +19,8 @@ mod tests {
     use super::wanted;
     #[test]
     fn when_the_orb_is_seen() {
-        assert_eq!(wanted("top", false, "idle", "idle", true).0, true); // поверх всех: щелчок не прячет
-        assert_eq!(wanted("tray", true, "speak", "idle", false).0, false);
+        assert!(wanted("top", false, "idle", "idle", true).0); // поверх всех: щелчок не прячет
+        assert!(!wanted("tray", true, "speak", "idle", false).0);
         assert_eq!(wanted("auto", true, "idle", "idle", true), (false, false)); // щёлкнули мимо
         assert_eq!(wanted("auto", false, "idle", "idle", false), (false, false)); // и он не возвращается сам
         assert_eq!(wanted("auto", false, "listen", "idle", false), (true, true)); // пока не позвали

@@ -583,12 +583,13 @@ impl Desktop for Desk {
 
     fn volume(&self, op: &str, value: u32) -> Res<()> {
         let many = |k: &str, n: u32| (0..n).try_for_each(|_| self.press(k));
+        let step = if value == 0 { 5 } else { (value + 1) / 2 };
         match op {
             // один шаг клавиши — 2%
             "set" => many("volume_down", 50).and_then(|_| many("volume_up", (value + 1) / 2)),
             "mute" => self.press("volume_mute"),
-            "up" => many("volume_up", 5),
-            _ => many("volume_down", 5),
+            "up" => many("volume_up", step),
+            _ => many("volume_down", step),
         }
     }
     fn media(&self, op: &str) -> Res<()> {

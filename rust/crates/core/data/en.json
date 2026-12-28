@@ -2184,8 +2184,8 @@
 "The voice did not change, I’m using the previous one. {}"
 ],
 [
-"Голос ответа",
-"Answer voice"
+"Русский голос",
+"Russian voice"
 ],
 [
 "Голос работает на компьютере и в интернет не ходит.",
@@ -2788,8 +2788,8 @@
 "Waiting for you"
 ],
 [
-"Живой голос пока не скачался, говорю прежним. {}",
-"The natural voice has not downloaded yet, I’m using the old one. {}"
+"Живой голос пока не скачался, говорю запасным. {}",
+"The natural voice has not downloaded yet, I’m using the spare one. {}"
 ],
 [
 "Журнал",
@@ -3436,12 +3436,16 @@
 "Israel"
 ],
 [
-"Им Кира читает английские ответы.",
-"Kira reads English answers with it."
+"Им Кира читает русские ответы.",
+"Kira reads Russian answers with it."
 ],
 [
-"Им Кира читает английские ответы. Скачается один раз, около 350 МБ.",
-"Kira reads English answers with it. It downloads once, about 350 MB."
+"Им Кира читает английские ответы и английские фразы внутри русских.",
+"Kira uses it for English answers and for English phrases inside Russian ones."
+],
+[
+"Им Кира читает английские ответы и английские фразы внутри русских. Скачается один раз, около 350 МБ.",
+"Kira uses it for English answers and for English phrases inside Russian ones. It downloads once, about 350 MB."
 ],
 [
 "Имена интерфейсов, шлюз и DNS.",
@@ -6826,14 +6830,6 @@
 [
 "Прежней модели я не помню. {}",
 "I don’t remember the previous model. {}"
-],
-[
-"Прежний женский {}",
-"Old female {}"
-],
-[
-"Прежний мужской",
-"Old male"
 ],
 [
 "Прежний файл настроек не читается, и сохранить его копию не вышло. Откройте Киру заново.",

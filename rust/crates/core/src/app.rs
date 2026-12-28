@@ -516,12 +516,12 @@ impl App {
         let spare = models::spare(&home).filter(|_| !models::have(&home, &c.voice));
         let (later, first) = (spare.is_some(), spare.unwrap_or(&c.voice));
         let report = |t: &str| self.panel.status(t, "busy");
-        // Живой голос не скачался — слушать и отвечать всё равно нужно: берём прежний, он в другом хранилище.
+        // Живой голос не скачался — слушать и отвечать всё равно нужно: берём запасной, он в другом хранилище.
         let (root, first) = match models::ensure(&home, first, &report) {
             Ok(r) => (r, first),
             Err(e) if config::alive(first) => {
                 log::warn!("живой голос не скачался: {e}");
-                self.tell(&format!("Живой голос пока не скачался, говорю прежним. {e}"));
+                self.tell(&format!("Живой голос пока не скачался, говорю запасным. {e}"));
                 (models::ensure(&home, "f1", &report)?, "f1")
             }
             Err(e) => return Err(e),
@@ -539,10 +539,10 @@ impl App {
         let me = self.me.clone();
         *speaker.on_silent.lock().unwrap() = Arc::new(move || me.spoke());
         let a = Arc::downgrade(self);
-        *speaker.on_english.lock().unwrap() = Arc::new(move || {
+        *speaker.on_english.lock().unwrap() = Arc::new(move |text: &str| {
             let a = a.upgrade()?;
-            // Сам по себе голос скачивается, только когда разговор идёт по-английски, а не ради английской строчки в русском.
-            a.english_voice(a.me.english())
+            // Сам голос скачивается, когда разговор идёт по-английски или по-английски сказана целая фраза, а не ради названия в русской.
+            a.english_voice(a.me.english() || text.split_whitespace().count() >= 5)
         });
         *voice.0.lock().unwrap() = Some(speaker.clone());
         self.me.speak_in(self.me.english());
@@ -2486,7 +2486,7 @@ impl App {
         self.look_at_mics();
         let (mics, usual, _) = self.mics.lock().unwrap().clone();
         let mic = mics.iter().find(|m| speech::same_mic(&c.microphone, m)).cloned().unwrap_or_default();
-        json!({"easy": easy, "easy_now": now, "hard": hard, "hard_now": c.hard, "mics": mics, "mic_now": mic, "mic_default": usual, "gpt": self.brains.cli.chatgpt.seen().models, "voices": VOICES.iter().map(|v| one(v.0.into(), v.1.into())).collect::<Vec<_>>(), "voices_en": VOICES_EN.iter().map(|v| one(v.0.into(), format!("{}, {}, {}", v.1, if config::man(v.0) { "мужской" } else { "женский" }, if v.3 { "британский" } else { "американский" }))).collect::<Vec<_>>(), "en_have": models::have(&c.speech_home(), &c.voice_en), "light_ctx": CTX, "dir": SUBDIR})
+        json!({"easy": easy, "easy_now": now, "hard": hard, "hard_now": c.hard, "mics": mics, "mic_now": mic, "mic_default": usual, "gpt": self.brains.cli.chatgpt.seen().models, "voices": VOICES.iter().map(|v| one(v.0.into(), format!("{}, {}", v.1, if config::man(v.0) { "мужской" } else { "женский" }))).collect::<Vec<_>>(), "voices_en": VOICES_EN.iter().map(|v| one(v.0.into(), format!("{}, {}, {}", v.1, if config::man(v.0) { "мужской" } else { "женский" }, if v.3 { "британский" } else { "американский" }))).collect::<Vec<_>>(), "en_have": models::have(&c.speech_home(), &c.voice_en), "light_ctx": CTX, "dir": SUBDIR})
     }
 
     pub fn close(&self) {

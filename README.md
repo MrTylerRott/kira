@@ -58,7 +58,7 @@
 
 **Run AI models on your computer.** Kira looks at your hardware, suggests a model that will answer quickly, downloads it and runs it. Models already loaded in Ollama or LM Studio work too.
 
-**Speak naturally.** 14 Russian and 8 English voices. If a Russian word is stressed wrongly, correct her once and she remembers.
+**Speak naturally.** 8 Russian and 8 English voices: English text inside a Russian answer is read by the English voice. If a Russian word is stressed wrongly, correct her once and she remembers.
 
 ## Download
 
@@ -188,7 +188,7 @@ Start with the name; during a conversation it can be left out.
 | Say | What happens |
 |---|---|
 | “Open Telegram”, “Close the window” | Programs and windows |
-| “Set the volume to 30”, “Next track” | Sound and music |
+| “Set the volume to 30”, “Turn it down by 10 percent”, “Next track” | Sound and music |
 | “Set a timer for ten minutes” | Timer |
 | “Find a pancake recipe” | Web search |
 | “Press Save”, “Scroll down” | The window in front of you |
@@ -322,7 +322,7 @@ Kira is free. If she is useful to you, you can support her development. Send onl
 
 **Запускать модели на вашем компьютере.** Кира смотрит на видеокарту и память, советует модель, которая будет отвечать быстро, скачивает её и запускает. Модели из Ollama и LM Studio тоже подходят.
 
-**Говорить живым голосом.** 14 русских голосов и 8 английских. Если она неверно ставит ударение, поправьте один раз, и она запомнит.
+**Говорить живым голосом.** 8 русских голосов и 8 английских: английский текст внутри русского ответа читает английский голос. Если она неверно ставит ударение, поправьте один раз, и она запомнит.
 
 ## Скачать
 
@@ -452,7 +452,7 @@ Wayland никому не даёт управлять чужими окнами,
 | Скажите | Что будет |
 |---|---|
 | «Открой Телеграм», «Закрой окно» | Программы и окна |
-| «Поставь громкость 30», «Следующий трек» | Звук и музыка |
+| «Поставь громкость 30», «Сделай на 10 процентов тише», «Следующий трек» | Звук и музыка |
 | «Поставь таймер на десять минут» | Таймер |
 | «Найди рецепт блинов» | Поиск в интернете |
 | «Нажми Сохранить», «Прокрути вниз» | Окно, которое перед вами |

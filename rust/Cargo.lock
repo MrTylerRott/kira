@@ -2562,7 +2562,7 @@ dependencies = [
 
 [[package]]
 name = "kira"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "accessibility-sys",
  "arboard",
@@ -2597,7 +2597,7 @@ dependencies = [
 
 [[package]]
 name = "kira-core"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "base64 0.22.1",
  "bzip2 0.4.4",
@@ -2630,7 +2630,7 @@ dependencies = [
 
 [[package]]
 name = "kira-dev"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "image",
  "kira-core",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "kira-guard"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",

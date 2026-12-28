@@ -95,6 +95,12 @@ pub static NUM: LazyLock<String> = LazyLock::new(|| {
     format!(r"(?:\d{{1,4}}|(?:(?:{})(?:\s+|$)){{1,3}})", all.join("|"))
 });
 
+/// То же число, но без пробела после себя: для выражений, где за ним идёт ещё слово.
+pub static COUNT: LazyLock<String> = LazyLock::new(|| {
+    let all: Vec<&str> = TENS.iter().chain(UNITS.iter()).map(|x| x.0).filter(|w| !w.is_empty()).collect();
+    format!(r"(?:\d{{1,4}}|(?:{w})(?: (?:{w})){{0,2}})", w = all.join("|"))
+});
+
 pub fn latin(text: &str) -> String {
     let mut out = String::new();
     for c in norm(text).chars() {

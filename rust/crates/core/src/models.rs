@@ -65,7 +65,7 @@ fn live(root: &Path, report: &dyn Fn(&str)) -> Result<(), String> {
     unpack().map_err(|e| format!("Не получилось подготовить голос: {e}"))
 }
 
-/// Какие из прежних голосов уже скачаны: ими говорим, пока качается новый.
+/// Какие из запасных голосов уже скачаны: ими говорим, пока качается русский.
 pub fn spare(home: &Path) -> Option<&'static str> {
     ["f1", "dmitri"].into_iter().find(|v| have(home, v))
 }

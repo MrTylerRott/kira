@@ -182,7 +182,7 @@ fn owner_is_told_from_others() {
     let mut seed = 7;
     // Только голоса из config::VOICES: на незнакомое имя синтезатор молча отвечает голосом f1, и «чужой» был бы тем же самым.
     for voice in ["f1", "f3", "dmitri"] {
-        assert!(kira_core::config::VOICES.iter().any(|x| x.0 == voice));
+        assert!(kira_core::config::SPARE.iter().any(|x| x.0 == voice));
         let s = Synth::new(&k.root, 1.0, voice).unwrap();
         let mut hear = |t: &str| from_mic(k, &say(&s, t, 0.4), &mut seed);
         let learn = READ.iter().map(|t| hear(t)).collect();

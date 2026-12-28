@@ -249,11 +249,11 @@ pub fn spell_en(text: &str) -> String {
 
 enum Kind {
     Alive(crate::live::Live),
-    /// Supertonic и Piper
+    /// Kokoro, а из запасных Supertonic и Piper
     Old(OfflineTts),
 }
 
-/// Голос помощника. Живые — Vosk с расстановкой ударений, прежние — Supertonic и Piper.
+/// Голос помощника. Русские — Vosk с расстановкой ударений, английские — Kokoro, запасные — Supertonic и Piper.
 pub struct Synth {
     tts: Kind,
     sid: i32,
@@ -265,7 +265,7 @@ pub struct Synth {
 impl Synth {
     pub fn new(root: &Path, speed: f64, voice: &str) -> Result<Self, String> {
         let d = root.join(models::voice_model(voice));
-        let sid = VOICES.iter().find(|v| v.0 == voice).map_or(0, |v| v.2);
+        let sid = VOICES.iter().map(|v| (v.0, v.2)).chain(crate::config::SPARE).find(|v| v.0 == voice).map_or(0, |v| v.1);
         if crate::config::alive(voice) {
             return Ok(Synth { tts: Kind::Alive(crate::live::Live::open(&d)?), sid, ru: true, en: false, speed: Mutex::new(speed) });
         }
@@ -431,7 +431,7 @@ pub fn loudness(x: &[f32], rate: usize, top: f32) -> [f32; 4] {
 }
 
 /// Очередь озвучки. say() не блокирует, hush() обрывает немедленно.
-type Fetch = dyn Fn() -> Option<Arc<Synth>> + Send + Sync;
+type Fetch = dyn Fn(&str) -> Option<Arc<Synth>> + Send + Sync;
 pub struct Speaker {
     pub synth: Mutex<Option<Arc<Synth>>>,
     /// голос для английских фраз; появляется, когда впервые понадобился
@@ -440,7 +440,7 @@ pub struct Speaker {
     pub on_english: Mutex<Arc<Fetch>>,
     /// разговор сейчас на английском
     talk_en: AtomicBool,
-    queue: Mutex<Sender<(usize, String)>>,
+    queue: Mutex<Sender<(usize, String, bool)>>,
     turn: AtomicUsize,
     st: Mutex<Playing>,
     /// произнесённое: его может вернуть микрофон
@@ -464,7 +464,7 @@ impl Speaker {
     pub fn new(synth: Option<Arc<Synth>>) -> Arc<Self> {
         let (tx, rx) = std::sync::mpsc::channel();
         let st = Playing { left: 0, quiet_since: None, beat: Instant::now(), writing: false, stuck: false };
-        let me = Arc::new(Speaker { synth: Mutex::new(synth), english: Default::default(), on_english: Mutex::new(Arc::new(|| None)), talk_en: AtomicBool::new(false), queue: Mutex::new(tx), turn: AtomicUsize::new(0), st: Mutex::new(st), said: Default::default(), live: Default::default(), voiced: Default::default(), on_silent: Mutex::new(Arc::new(|| {})) });
+        let me = Arc::new(Speaker { synth: Mutex::new(synth), english: Default::default(), on_english: Mutex::new(Arc::new(|_| None)), talk_en: AtomicBool::new(false), queue: Mutex::new(tx), turn: AtomicUsize::new(0), st: Mutex::new(st), said: Default::default(), live: Default::default(), voiced: Default::default(), on_silent: Mutex::new(Arc::new(|| {})) });
         let it = me.clone();
         let (done, ready) = sync_channel(AHEAD);
         std::thread::Builder::new().name("voice".into()).spawn(move || it.prepare(rx, done)).expect("поток");
@@ -473,14 +473,14 @@ impl Speaker {
         me
     }
     /// Каким голосом читать фразу. None — озвучка выключена.
-    fn pick(&self, text: &str) -> Option<Arc<Synth>> {
+    fn pick(&self, text: &str, english: bool) -> Option<Arc<Synth>> {
         let usual = self.synth.lock().unwrap().clone()?;
-        if !crate::lang::reads_english(text, self.talk_en.load(Ordering::SeqCst)) {
+        if !english {
             return Some(usual);
         }
         let ready = self.english.lock().unwrap().clone();
         let f = self.on_english.lock().unwrap().clone();
-        ready.or_else(|| f()).or(Some(usual))
+        ready.or_else(|| f(text)).or(Some(usual))
     }
     /// Громкость голоса в эту минуту. None — молчит; между фразами одного ответа — тишина, а не None.
     pub fn sound(&self) -> Option<[f32; 4]> {
@@ -506,17 +506,17 @@ impl Speaker {
         (s.beat, s.stuck, s.writing) = (Instant::now(), false, writing);
     }
     /// Готовит фразы наперёд, пока звучат прежние: иначе перед каждой была бы пауза на её подготовку.
-    fn prepare(&self, rx: Receiver<(usize, String)>, tx: SyncSender<Ready>) {
-        while let Ok((turn, text)) = rx.recv() {
+    fn prepare(&self, rx: Receiver<(usize, String, bool)>, tx: SyncSender<Ready>) {
+        while let Ok((turn, text, english)) = rx.recv() {
             let sound = if turn != self.turn.load(Ordering::SeqCst) {
                 Ok(None)
             } else if text == BEEP {
                 Ok(Some((beep(), 22_050)))
             } else {
-                self.pick(&text).map_or(Ok(None), |s| {
+                self.pick(&text, english).map_or(Ok(None), |s| {
                     let began = Instant::now();
                     let (a, rate) = s.audio(&text)?;
-                    log::info!("голос: фраза готова за {:.1} с, звучит {:.1} с", began.elapsed().as_secs_f64(), a.len() as f64 / rate as f64);
+                    log::info!("голос: фраза готова за {:.1} с, звучит {:.1} с{}", began.elapsed().as_secs_f64(), a.len() as f64 / rate as f64, if s.en { ", английский" } else if english { ", английская, но русским голосом" } else { "" });
                     Ok(Some((a, rate)))
                 })
             };
@@ -693,9 +693,9 @@ impl Voice for Speaker {
             f();
             return;
         }
-        for s in sentences(text) {
+        for s in crate::lang::by_tongue(sentences(text), self.talk_en.load(Ordering::SeqCst)) {
             self.st.lock().unwrap().left += 1; // до постановки в очередь: иначе есть миг, когда мы «молчим»
-            let _ = self.queue.lock().unwrap().send((self.turn.load(Ordering::SeqCst), s));
+            let _ = self.queue.lock().unwrap().send((self.turn.load(Ordering::SeqCst), s.1, s.0));
         }
     }
     fn tongue(&self, english: bool) {
@@ -705,7 +705,7 @@ impl Voice for Speaker {
         self.turn.fetch_add(1, Ordering::SeqCst);
     }
     fn chime(&self) {
-        let _ = self.queue.lock().unwrap().send((self.turn.load(Ordering::SeqCst), BEEP.into()));
+        let _ = self.queue.lock().unwrap().send((self.turn.load(Ordering::SeqCst), BEEP.into(), false));
     }
 }
 
