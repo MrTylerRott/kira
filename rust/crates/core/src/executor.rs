@@ -347,7 +347,7 @@ impl Executor {
             Act::Media { op, app } => return self.media(a, op, app),
             Act::Play { what, app } => return self.play(what, app),
             Act::Close { name, .. } if (self.own)(name, false) => no("Своё окно я закрываю по просьбе «закройся»."),
-            Act::Close { name, .. } => return self.close_app(a, name),
+            Act::Close { name, loose } => return self.close_app(a, name, *loose),
             Act::Set { what, value } => return self.set(a, what, value),
             Act::Run { about, script, admin } => return self.script(a, about, script, *admin),
             Act::Window(op) => return self.input(a, || os.window(op), String::new()),

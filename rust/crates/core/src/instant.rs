@@ -322,7 +322,7 @@ fn match_ru(text: &str) -> Option<Action> {
     }
     if let Some(m) = caps(rx!(r"^(закрой|выключи|заверши|выйди из) (?:(?:программу|программы|приложение|приложения|игру|игры) )?(.+)$"), &s) {
         if !tasky(&m[2]) && count(&m[2]) <= 3 && !not_a_name(&m[2]) {
-            return ok(Act::Close { name: m[2].to_string(), loose: true });
+            return ok(Act::Close { name: m[2].to_string(), loose: !s.starts_with("закрой") });
         }
     }
     None

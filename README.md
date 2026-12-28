@@ -213,7 +213,7 @@ It controls Kira and the programs she starts. It is not a VPN or a system firewa
 
 - Speech is recognised and spoken on your computer. Sound is not recorded and is not sent anywhere.
 - With a model on your computer, your requests stay there.
-- With a cloud model, that company receives your requests and, when needed, the text of the open window, the names of open programs, the song that is playing, the result of a system command, or a picture of the window if **Sight** is on. Kira warns you before it is switched on.
+- With a cloud model, that company receives your requests and, while doing a task, the text and buttons of the open window, the names of open programs, the songs and videos that are playing or paused, the volume and the output of system commands. If **Sight** is on, also a picture of the window. Kira warns you before it is switched on.
 - Keys and the ChatGPT sign-in are kept in the protected storage of your system. The Claude plan sign-in is kept by the Claude Code program itself.
 - “That's wrong” saves your request and what Kira did in a file on your computer. She never sends it; you can view, copy or delete it in **Features**.
 - There is no telemetry, analytics or advertising. Kira herself goes online for models, updates, and the network check if you turned the guard on.
@@ -483,7 +483,7 @@ Wayland никому не даёт управлять чужими окнами,
 
 - Речь распознаётся и звучит на вашем компьютере. Звук не записывается и никуда не уходит.
 - Если модель работает на компьютере, просьбы остаются на нём.
-- Если модель в интернете, её владелец получает ваши просьбы и, когда нужно, текст открытого окна, названия открытых программ и играющей песни, вывод системной команды, а при включённом **Зрении** и снимок окна. Кира предупредит об этом до включения.
+- Если модель в интернете, её владелец получает ваши просьбы и, пока выполняет просьбу, текст и кнопки открытого окна, названия открытых программ, песен и видео, которые играют или стоят на паузе, громкость и вывод системных команд. При включённом **Зрении** — ещё и снимок окна. Кира предупредит об этом до включения.
 - «Ты сделала не то» сохраняет вашу просьбу и действия Киры в файл на вашем компьютере. Сама она его никуда не отправляет; посмотреть, скопировать и удалить записи можно в разделе **Возможности**.
 - Ключи и вход в ChatGPT хранятся в защищённом хранилище системы. Вход в Claude по подписке хранит сама программа Claude Code.
 - Телеметрии, аналитики и рекламы нет. Сама Кира выходит в интернет за моделями и обновлениями, а если включена защита, то и для проверки сети.

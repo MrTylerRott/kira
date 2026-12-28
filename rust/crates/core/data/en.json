@@ -11548,16 +11548,16 @@
 "careful: without the antivirus a malicious program could harm this computer. Turn off the antivirus"
 ],
 [
-"выполнить: {}",
-"run: {}"
+"выполнить команду, она на экране: {}",
+"run the command shown on the screen: {}"
 ],
 [
 "осторожно: {}. Выполнить: {}",
 "careful: {}. Run: {}"
 ],
 [
-"системную команду, она на экране",
-"a system command, shown on the screen"
+"без описания",
+"no description"
 ],
 [
 "это может вывести компьютер из строя, вернуть будет нельзя",
@@ -11584,24 +11584,24 @@
 "it changes accounts or permissions"
 ],
 [
-"меняет защиту сети",
-"it changes network protection"
+"меняет настройки или защиту сети",
+"it changes network settings or protection"
 ],
 [
 "обращается к системе напрямую, проверьте команду",
 "it calls the system directly, check the command"
 ],
 [
-"обращается в интернет",
-"it goes online"
+"обращается в сеть",
+"it uses the network"
 ],
 [
-"ставит или удаляет программы",
-"it installs or removes programs"
+"ставит, обновляет или удаляет программы",
+"it installs, updates or removes programs"
 ],
 [
-"меняет службы, задания или работу устройств",
-"it changes services, tasks or devices"
+"меняет службы, журналы или работу компьютера",
+"it changes services, logs or how the computer runs"
 ],
 [
 "нужны права администратора",
@@ -11688,8 +11688,20 @@
 "Controlling music"
 ],
 [
-"Команда не закончилась за пять минут, я её прервал.",
-"The command did not finish in five minutes, so I stopped it."
+"{} не открыт.",
+"{} is not open."
+],
+[
+"переносит или заменяет файлы",
+"it moves or replaces files"
+],
+[
+"запускает программу или скрипт",
+"it starts a program or a script"
+],
+[
+"В «{}» сейчас ничего не играет.",
+"Nothing is playing in “{}” right now."
 ],
 [
 "Команда не закончилась вовремя, я её прервал.",

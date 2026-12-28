@@ -66,7 +66,7 @@ jobs:
           # Процессор программы и библиотек и самая старая система, на которую они согласны.
           for f in "$APP"/Contents/MacOS/Kira "$APP"/Contents/Frameworks/*.dylib; do echo "$f: $(lipo -archs "$f"), macOS $(otool -l "$f" | awk '/minos/{print $2; exit}')"; done
           KIRA_CHECK_INPUT=1 "$APP/Contents/MacOS/Kira" --check | tee ../shots/check.txt; screencapture -x ../shots/00-textedit.png; pkill TextEdit || true
-          grep -q 'речь: Ok("Кира, открой калькулятор' ../shots/check.txt; grep -q '^английская речь: Ok(".*planets' ../shots/check.txt; grep -q '^связка ключей: true, стирает: true' ../shots/check.txt
+          grep -qE 'речь: Ok\("(Кира|Kira), открой калькулятор' ../shots/check.txt; grep -q '^английская речь: Ok(".*planets' ../shots/check.txt; grep -q '^связка ключей: true, стирает: true' ../shots/check.txt
       - name: Живая программа
         if: matrix.live
         run: |

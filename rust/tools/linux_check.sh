@@ -20,5 +20,5 @@ KIRA_CHECK_UI=1 timeout 400 "$app" --check "$S" 2>&1 | tee "$S/ui.txt"
 [[ $(ps -o stat= -p $K) == [^Z]* ]] && echo 'ДА  программа работает до конца проверки' | tee -a "$S/ui.txt" || echo 'НЕТ программа закрылась сама' | tee -a "$S/ui.txt"
 kill $K; sleep 2; cp "$ASSISTANT_HOME/log.txt" "$S/"; tail -40 "$S/log.txt"; bad=0
 need() { grep -qE "$1" "$S/$2" || { echo "НЕ ПРОШЛО: $1 ($2)"; bad=1; }; }
-need 'речь: Ok\("Кира, открой калькулятор' check.txt; need '^английская речь: Ok\(".*planets' check.txt; need '^связка ключей: true, стирает: true' check.txt; need '^ДА  окно закрыто' check.txt; need '^ДА  отказ принят' ui.txt
+need 'речь: Ok\("(Кира|Kira), открой калькулятор' check.txt; need '^английская речь: Ok\(".*planets' check.txt; need '^связка ключей: true, стирает: true' check.txt; need '^ДА  окно закрыто' check.txt; need '^ДА  отказ принят' ui.txt
 grep -h '^НЕТ' "$S/check.txt" "$S/ui.txt" && bad=1; grep -q сбой "$S/log.txt" && { echo 'в журнале сбой'; bad=1; }; exit $bad

@@ -387,8 +387,8 @@ pub fn judge(a: &Action, c: &Context) -> Verdict {
             Script::Never(why) => Verdict::Deny { why: why.into(), retry: true },
             Script::Change(why) => {
                 // Что команда делает на самом деле, решают её слова, а не пояснение модели; сама она видна рядом с вопросом.
-                let what = if about.is_empty() { "системную команду, она на экране".to_string() } else { cut(about, 120).trim_end_matches(['.', '?', '!']).to_string() };
-                ask(if why.is_empty() { format!("выполнить: {what}") } else { format!("осторожно: {}. Выполнить: {what}", why.join(", ")) })
+                let what = if about.is_empty() { "без описания".to_string() } else { cut(about, 120).trim_end_matches(['.', '?', '!']).to_string() };
+                ask(if why.is_empty() { format!("выполнить команду, она на экране: {what}") } else { format!("осторожно: {}. Выполнить: {what}", why.join(", ")) })
             }
         },
         _ => Verdict::Allow,

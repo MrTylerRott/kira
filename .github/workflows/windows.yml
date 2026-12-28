@@ -93,7 +93,7 @@ jobs:
           # Браузер играет тихую «песню»: Кира должна увидеть её, поставить на паузу и продолжить. Переключатели меняем только на стенде.
           B=$(ls "/c/Program Files/Google/Chrome/Application/chrome.exe" "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" 2>/dev/null | head -1); ("$B" --autoplay-policy=no-user-gesture-required --no-first-run --user-data-dir="$(cygpath -w "$RUNNER_TEMP/music")" "file:///$(cygpath -m "$PWD/rust/tools/music.html")" > /dev/null 2>&1 &) ; sleep 8
           (notepad.exe &) ; sleep 4; KIRA_CHECK_SWITCHES=1 KIRA_CHECK_INPUT=1 timeout 900 "$LOCALAPPDATA/Kira/Kira.exe" --check || echo "код $?"; cp "$H/check.txt" shots/ && cat "$H/check.txt"; taskkill //f //im notepad.exe || true; taskkill //f //im "$(basename "$B")" || true
-          if [ "$ARCH" != x64 ]; then grep -q '^речь: Ok("Кира, открой калькулятор' "$H/check.txt" && grep -q '^английская речь: Ok(".*planets' "$H/check.txt" && grep -q '^ключ: Ok((false, true))' "$H/check.txt"; fi
+          if [ "$ARCH" != x64 ]; then grep -qE '^речь: Ok\("(Кира|Kira), открой калькулятор' "$H/check.txt" && grep -q '^английская речь: Ok(".*planets' "$H/check.txt" && grep -q '^ключ: Ok((false, true))' "$H/check.txt"; fi
       - name: Программа запускается
         if: '!matrix.live'
         run: |

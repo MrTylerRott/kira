@@ -213,10 +213,19 @@ impl Executor {
     }
 
     /// Закрыть программу по имени. Она сама спросит о несохранённом.
-    pub(crate) fn close_app(&self, a: &Action, name: &str) -> Res<Outcome> {
+    pub(crate) fn close_app(&self, a: &Action, name: &str, loose: bool) -> Res<Outcome> {
         let os = &self.os;
+        // «Выключи ютуб» — это про видео, а не про весь браузер с его вкладками.
+        if loose && PLAYERS.iter().any(|p| p.0 == norm(name) && p.1 == "browser") {
+            let there = os.players().unwrap_or_default().iter().any(|p| p.playing && same_player(name, p));
+            return if there { self.media(a, "pause", name) } else { Ok(no(format!("В «{name}» сейчас ничего не играет."))) };
+        }
         let Some(app) = os.find_app(name) else { return Ok(no(format!("Не нашёл программу «{name}»."))) };
         if app.window == 0 {
+            // Быстрая команда могла ошибиться в имени: пусть просьбу разберёт модель.
+            if a.by == Origin::User {
+                return Ok(no(format!("{} не открыт.", app.name)));
+            }
             return Ok(yes(format!("{} и так закрыт.", app.name)));
         }
         if let (Some(r), _) = self.allowed(a, &Context { target: app.name.clone(), ..Default::default() }) {

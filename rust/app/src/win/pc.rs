@@ -9,8 +9,10 @@ use kira_core::screen::{Desktop, Player, Res};
 use kira_core::system::Ran;
 use std::io::Read;
 use std::os::windows::process::CommandExt;
+use std::os::windows::io::AsRawHandle;
 use std::process::{Command, Stdio};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Devices::Radios::{Radio, RadioKind, RadioState};
@@ -19,6 +21,7 @@ use windows::Win32::Devices::Display::{DestroyPhysicalMonitors, GetMonitorBright
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 use windows::Win32::System::Registry::*;
+use windows::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject};
 use windows::Win32::System::Threading::{GetExitCodeProcess, TerminateProcess, WaitForSingleObject};
 use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -98,7 +101,8 @@ pub fn programs() -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for h in windows() {
         let name = match exe(h).as_str() {
-            "applicationframehost" => text(h).rsplit([' ']).next().map(|_| text(h)).unwrap_or_default(),
+            // Окна приложений Магазина: «отпуск.jpg - Фотографии». Имя — после последнего тире, до него бывает личное.
+            "applicationframehost" => text(h).replace(['–', '—'], "-").rsplit(" - ").next().unwrap_or_default().trim_matches(['\u{200e}', '\u{200f}', ' ']).to_string(),
             "systemsettings" => "Параметры".into(),
             "explorer" => "Проводник".into(),
             e => e.to_string(),
@@ -132,8 +136,8 @@ const LOOK: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Person
 
 /// Короткая команда PowerShell, которая только смотрит.
 fn ask(script: &str) -> Res<String> {
-    let o = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8;{script}")]).creation_flags(NO_WINDOW).output().map_err(|e| format!("PowerShell не запустился: {e}"))?;
-    Ok(String::from_utf8_lossy(&o.stdout).trim_start_matches('\u{feff}').trim().to_string())
+    let r = shell(&format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8;{script}"), 25, || false)?;
+    Ok(r.1.trim_start_matches('\u{feff}').trim().to_string())
 }
 
 /// Мониторы, которые сами рассказывают о яркости и меняют её (DDC/CI).
@@ -303,33 +307,75 @@ fn elevated(d: &Desk, file: &str, args: &str, seconds: u64) -> Res<u32> {
     Ok(code)
 }
 
-pub fn run(d: &Desk, script: &str, admin: bool) -> Res<Ran> {
-    if admin {
-        return run_admin(d, script);
+/// PowerShell с пределом времени: удачно ли, вывод, ошибки. Прерываем его вместе со всем, что он запустил.
+fn shell(full: &str, seconds: u64, halted: impl Fn() -> bool) -> Res<(bool, String, String)> {
+    let mut c = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", full]).creation_flags(NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("PowerShell не запустился: {e}"))?;
+    // Группа только для остановки: закрытие Киры не должно закрывать то, что человек попросил открыть.
+    let group = unsafe { CreateJobObjectW(None, PCWSTR::null()) }.ok().map(super::Handle);
+    if let Some(g) = &group {
+        let _ = unsafe { AssignProcessToJobObject(g.0, HANDLE(c.as_raw_handle())) };
     }
-    // Комментарий в конце команды не должен съесть скобку.
-    let full = format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; & {{ {script}\n}} | Out-String -Width 220");
-    let mut c = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &full]).creation_flags(NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("PowerShell не запустился: {e}"))?;
-    let read = |r: Option<Box<dyn Read + Send>>| std::thread::spawn(move || {
-        let mut b = vec![];
-        if let Some(r) = r {
-            let _ = r.take(1 << 20).read_to_end(&mut b);
-        }
-        String::from_utf8_lossy(&b).into_owned()
-    });
-    let (out, err) = (read(c.stdout.take().map(|r| Box::new(r) as _)), read(c.stderr.take().map(|r| Box::new(r) as _)));
-    let end = Instant::now() + Duration::from_secs(LONGEST);
-    let code = loop {
+    type Said = (Arc<Mutex<Vec<u8>>>, Receiver<()>);
+    fn read(r: Option<impl Read + Send + 'static>) -> Said {
+        let (all, (tx, rx)) = (Arc::<Mutex<Vec<u8>>>::default(), channel());
+        let a = all.clone();
+        std::thread::spawn(move || {
+            let mut b = [0u8; 8192];
+            if let Some(mut r) = r {
+                while let Ok(n @ 1..) = r.read(&mut b) {
+                    let mut a = a.lock().unwrap();
+                    if a.len() < 1 << 20 {
+                        a.extend(&b[..n]);
+                    }
+                }
+            }
+            let _ = tx.send(());
+        });
+        (all, rx)
+    }
+    let (out, err) = (read(c.stdout.take()), read(c.stderr.take()));
+    let end = Instant::now() + Duration::from_secs(seconds);
+    let ok = loop {
         match c.try_wait() {
             Ok(Some(s)) => break s.success(),
-            _ if Instant::now() > end || halted(d) => {
+            _ if Instant::now() > end || halted() => {
+                if let Some(g) = &group {
+                    let _ = unsafe { TerminateJobObject(g.0, 1) };
+                }
                 let _ = c.kill();
-                return Err(if halted(d) { "Остановился." } else { "Команда не закончилась за пять минут, я её прервал." }.into());
+                return Err(if halted() { "Остановился." } else { "Команда не закончилась вовремя, я её прервал." }.into());
             }
             _ => std::thread::sleep(Duration::from_millis(60)),
         }
     };
-    let (out, err) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
+    // Открытая командой программа может держать вывод: её не ждём, берём уже сказанное.
+    let text = |r: Said| {
+        let _ = r.1.recv_timeout(Duration::from_millis(1200));
+        let b = r.0.lock().unwrap();
+        String::from_utf8_lossy(&b).into_owned()
+    };
+    Ok((ok, text(out), text(err)))
+}
+
+/// Программы с окном: PowerShell ждал бы, пока человек их закроет. Открываем и идём дальше.
+fn opened(script: &str) -> String {
+    const WINDOWS: [&str; 26] = ["notepad", "taskmgr", "msconfig", "control", "regedit", "calc", "mspaint", "explorer", "winver", "cleanmgr", "dxdiag", "charmap", "magnify", "osk", "snippingtool", "msinfo32", "resmon", "perfmon", "eventvwr", "write", "wordpad", "mstsc", "optionalfeatures", "systempropertiesadvanced", "sndvol", "chrome"];
+    let first = script.trim().split_whitespace().next().unwrap_or("").to_lowercase();
+    let name = first.trim_end_matches(".exe");
+    if script.contains([';', '|', '&', '\n', '$', '(']) || !(WINDOWS.contains(&name) || first.ends_with(".msc") || first.ends_with(".cpl")) {
+        return script.into();
+    }
+    let rest = script.trim()[first.len()..].trim().replace('\'', "''");
+    if rest.is_empty() { format!("Start-Process {first}") } else { format!("Start-Process {first} -ArgumentList '{rest}'") }
+}
+
+pub fn run(d: &Desk, script: &str, admin: bool) -> Res<Ran> {
+    let script = &opened(script);
+    if admin {
+        return run_admin(d, script);
+    }
+    // Комментарий в конце команды не должен съесть скобку.
+    let (code, out, err) = shell(&format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; & {{ {script}\n}} | Out-String -Width 220"), LONGEST, || halted(d))?;
     let (out, err) = (out.trim().to_string(), cut(err.trim(), 500));
     // Часть ошибок PowerShell не считает неудачей: папка без доступа среди сотни других.
     let ok = code && (err.is_empty() || !out.is_empty());
@@ -340,7 +386,7 @@ fn run_admin(d: &Desk, script: &str) -> Res<Ran> {
     let file = kira_core::config::data_dir().join(format!("run-{}.txt", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let to = file.to_string_lossy().replace('\'', "''");
-    let full = format!("$ProgressPreference='SilentlyContinue'; $e=0; try {{ & {{ {script}\n}} 2>&1 | Out-String -Width 220 | Out-File -Encoding utf8 '{to}'; if (-not $?) {{ $e=1 }} }} catch {{ $_.Exception.Message | Out-File -Encoding utf8 '{to}'; $e=1 }}; exit $e");
+    let full = format!("$ProgressPreference='SilentlyContinue'; $e=0; $LASTEXITCODE=0; try {{ $a=@(& {{ {script}\n}} 2>&1); $a | Out-String -Width 220 | Out-File -Encoding utf8 '{to}'; $n=@($a | Where-Object {{ $_ -isnot [Management.Automation.ErrorRecord] }}).Count; if ($LASTEXITCODE -or ($a.Count -gt 0 -and $n -eq 0)) {{ $e=1 }} }} catch {{ $_.Exception.Message | Out-File -Encoding utf8 '{to}'; $e=1 }}; exit $e");
     let r = elevated(d, "powershell.exe", &format!("-NoProfile -NonInteractive -WindowStyle Hidden -Command {}", quote(&full)), LONGEST);
     let out = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).trim_start_matches('\u{feff}').trim().to_string()).unwrap_or_default();
     let _ = std::fs::remove_file(&file);
@@ -381,12 +427,18 @@ pub fn check(d: &Desk) -> Vec<String> {
     out.push(format!("ошибка: {:?}", run(d, "Get-Item C:\\нет-такого", false).map(|r| r.ok)));
     // Меняет настройки: только по прямой просьбе разработчика, на стенде.
     if std::env::var_os("KIRA_CHECK_SWITCHES").is_some() {
-        for (what, to) in [("theme", "dark"), ("theme", "light"), ("firewall", "off"), ("firewall", "on")] {
+        for (what, to) in [("theme", "dark"), ("theme", "light"), ("firewall", "off"), ("firewall", "on"), ("antivirus", "off"), ("antivirus", "on")] {
             let r = set(d, what, to);
-            std::thread::sleep(Duration::from_millis(500));
+            std::thread::sleep(Duration::from_millis(if what == "antivirus" { 5000 } else { 500 }));
             out.push(format!("{what} {to}: {r:?}, стало {:?}", state(what)));
         }
         out.push(format!("администратор: {:?}", run(d, "[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'); \"два слова\"", true)));
+        out.push(format!("администратор, ошибка: {:?}", run(d, "Get-Item C:\\нет-такого", true).map(|r| r.ok)));
+        for s in ["notepad", "Start-Process notepad", "cmd /c start notepad"] {
+            let at = Instant::now();
+            let r = run(d, s, false).map(|r| r.ok);
+            out.push(format!("открыть окно «{s}»: {r:?}, ждали {:.1} с", at.elapsed().as_secs_f32()));
+        }
         for p in players().unwrap_or_default() {
             for op in ["pause", "play", "pause"] {
                 let r = player(&p.id, op);

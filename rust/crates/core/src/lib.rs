@@ -28,6 +28,7 @@ pub mod light;
 pub mod llm;
 pub mod live;
 pub mod me;
+pub mod looks;
 pub mod migrate;
 pub mod misses;
 pub mod models;
