@@ -160,11 +160,11 @@ fn a_change_cuts_what_is_running() {
 
 #[test]
 fn a_change_while_connecting_is_caught() {
-    let b = bench(Duration::from_millis(200));
+    let b = bench(Duration::from_millis(1500));
     b.prove("DE");
     let url = b.door.url("openai");
     let t = std::thread::spawn(move || knock(&url, TO).0);
-    std::thread::sleep(Duration::from_millis(80));
+    std::thread::sleep(Duration::from_millis(300));
     b.state.changed();
     assert!(t.join().unwrap().contains("403"));
     std::thread::sleep(Duration::from_millis(50));

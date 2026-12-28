@@ -16,6 +16,14 @@ const SOURCES: [&str; 48] = [
 ];
 /// У этих среди свойств есть чужие командные строки: свойства только по именам, без «*».
 const CLOSED: [&str; 8] = ["get-process", "gps", "ps", "get-ciminstance", "gcim", "get-wmiobject", "gwmi", "get-scheduledtask"];
+const CIM: [&str; 4] = ["get-ciminstance", "gcim", "get-wmiobject", "gwmi"];
+/// О чём можно спросить через Get-CimInstance. Перечень, а не запреты: Win32_PingStatus, например, сам ходит в сеть.
+const CLASSES: [&str; 41] = [
+    "win32_operatingsystem", "win32_computersystem", "win32_computersystemproduct", "win32_processor", "win32_battery", "win32_bios", "win32_baseboard", "win32_physicalmemory", "win32_physicalmemoryarray", "win32_logicaldisk", "win32_diskdrive", "win32_diskpartition",
+    "win32_volume", "win32_videocontroller", "win32_desktopmonitor", "win32_networkadapter", "win32_networkadapterconfiguration", "win32_printer", "win32_sounddevice", "win32_usbcontroller", "win32_pnpentity", "win32_timezone", "win32_quickfixengineering",
+    "win32_useraccount", "win32_pagefileusage", "win32_systemenclosure", "win32_shadowcopy", "win32_localtime", "win32_startupcommand", "win32_perfformatteddata_perfos_processor", "win32_perfformatteddata_perfos_memory", "win32_perfformatteddata_perfproc_process",
+    "win32_perfformatteddata_perfdisk_logicaldisk", "win32_temperatureprobe", "win32_fan", "antivirusproduct", "firewallproduct", "wmimonitorbrightness", "msacpi_thermalzonetemperature", "win32_process", "win32_service",
+];
 /// Что может стоять после «|».
 const FILTERS: [&str; 18] = ["select-object", "select", "sort-object", "sort", "where-object", "where", "?", "foreach-object", "%", "measure-object", "measure", "group-object", "format-table", "ft", "format-list", "fl", "out-string", "out-null"];
 /// Ключи — только целиком: сокращения вроде «-Comp» PowerShell понимает сам, а мы нет. Привычные «-desc» и «-expand» названы.
@@ -26,13 +34,15 @@ const KEYS: [&str; 54] = [
 ];
 const COMPARE: [&str; 17] = ["eq", "ne", "gt", "lt", "ge", "le", "like", "notlike", "match", "notmatch", "contains", "notcontains", "in", "notin", "and", "or", "f"];
 
-/// Остаток текста; было ли уже чтение из [`CLOSED`].
-struct Reader<'a>(&'a str, bool);
+/// Остаток текста; было ли уже чтение из [`CLOSED`]; остались ли неназванными свойства процессов и служб:
+/// сами по себе они могут показать и командную строку.
+struct Reader<'a>(&'a str, bool, bool);
 
 /// Откуда слово: от этого зависит, что в нём можно.
 #[derive(Clone, Copy, PartialEq)]
 enum Place {
     Source,
+    Cim,
     Counter,
     Test,
     Field,
@@ -62,6 +72,9 @@ impl Reader<'_> {
     fn script(&mut self) -> Option<()> {
         loop {
             self.pipeline(0)?;
+            if std::mem::take(&mut self.2) {
+                return None;
+            }
             self.gap();
             if self.0.is_empty() {
                 return Some(());
@@ -103,6 +116,7 @@ impl Reader<'_> {
             if private(&self.take(rx!(r"^\.[A-Za-z]\w*(?![\w(])"))?) {
                 return None;
             }
+            self.2 = false; // названо одно свойство
         }
         Some(())
     }
@@ -117,15 +131,20 @@ impl Reader<'_> {
         let test = ["where-object", "where", "?"].contains(&name.as_str());
         let place = match name.as_str() {
             "get-counter" => Place::Counter,
+            n if CIM.contains(&n) => Place::Cim,
             n if SOURCES.contains(&n) => Place::Source,
             _ if test => Place::Test,
             _ => Place::Field,
         };
         self.1 |= CLOSED.contains(&name.as_str());
-        let (mut args, mut key) = (0, String::new());
+        let shows = place == Place::Field && !["sort-object", "sort", "group-object", "out-string", "out-null"].contains(&name.as_str());
+        let (mut args, mut class, mut key) = (0, false, String::new());
         loop {
             self.gap();
             if self.0.is_empty() || self.0.starts_with(['|', ';', ')', '\r', '\n']) {
+                if place == Place::Cim && !class {
+                    return None;
+                }
                 // «ForEach-Object Kill» вызывает метод: блок обязателен.
                 return (!each || args > 0).then_some(());
             }
@@ -148,12 +167,25 @@ impl Reader<'_> {
             loop {
                 if blocks && self.0.starts_with("@{") {
                     self.table()?;
+                    self.2 &= !shows;
                 } else if blocks && self.0.starts_with('{') {
                     self.block()?;
+                    self.2 &= !shows;
+                } else if place == Place::Cim && !["filter", "namespace", "erroraction", "ea"].contains(&key.as_str()) {
+                    let w = self.word(Place::Field)?;
+                    if key != "property" {
+                        // Класс ровно один: второе слово без ключа было бы списком свойств.
+                        if class || !["", "class", "classname"].contains(&key.as_str()) || !CLASSES.contains(&w.as_str()) {
+                            return None;
+                        }
+                        class = true;
+                        self.2 |= matches!(w.as_str(), "win32_process" | "win32_service");
+                    }
                 } else if each {
                     return None;
                 } else {
-                    self.word(place)?;
+                    let w = self.word(place)?;
+                    self.2 &= !(shows && !["first", "last", "skip", "excludeproperty", "width"].contains(&key.as_str()) && w.contains(char::is_alphabetic));
                 }
                 args += 1;
                 if !self.eat(",") {
@@ -161,6 +193,7 @@ impl Reader<'_> {
                 }
                 self.gap();
             }
+            key.clear();
         }
     }
     /// @{n='Имя'; e={ … }}
@@ -232,10 +265,10 @@ impl Reader<'_> {
         }
     }
     /// Имя, число или путь.
-    fn word(&mut self, place: Place) -> Option<()> {
+    fn word(&mut self, place: Place) -> Option<String> {
         // '\Processor(_Total)\% Processor Time' — счётчик этого компьютера, а не путь.
         if place == Place::Counter && self.take(rx!(r#"^(['\x22])\\[\w ()%/*.-]+\\[\w %/.-]+\1(?=[\s,|;)]|$)"#)).is_some() {
-            return Some(());
+            return Some(String::new());
         }
         let w = match self.take(rx!(r#"^(?:'[^'\r\n]*'|"[^"$`\r\n]*")(?=[\s,|;)]|$)"#)) {
             Some(q) => q[1..q.len() - 1].to_string(),
@@ -248,14 +281,14 @@ impl Reader<'_> {
         }
         // Из реестра — только автозапуск, вид окон и список программ.
         if let Some(rest) = low.strip_prefix("hkcu:").or(low.strip_prefix("hklm:")) {
-            return is(rx!(r"^\\software\\(?:wow6432node\\)?microsoft\\windows\\currentversion\\(?:run|runonce|explorer\\advanced|explorer\\startupapproved(?:\\\w+)?|themes(?:\\personalize)?|uninstall(?:\\\*)?)\\?$"), rest).then_some(());
+            return is(rx!(r"^\\software\\(?:wow6432node\\)?microsoft\\windows\\currentversion\\(?:run|runonce|explorer\\advanced|explorer\\startupapproved(?:\\\w+)?|themes(?:\\personalize)?|uninstall(?:\\\*)?)\\?$"), rest).then_some(low.clone());
         }
         // Диск — одна буква; env:, cert:, «FileSystem::» и сетевые адреса не годятся.
         let path = is(rx!(r"^[a-z]:(?:[\\/]|$)"), &low);
         if low[if path { 2 } else { 0 }..].contains(':') || is(rx!(r"[\\/]{2}|^[\\/]"), &low) {
             return None;
         }
-        Some(())
+        Some(low)
     }
 }
 
@@ -267,7 +300,7 @@ fn plain(script: &str) -> bool {
 
 /// Чужие командные строки и переменные окружения — место для паролей и ключей. Win32_Product не смотрит, а чинит установки.
 fn private(word: &str) -> bool {
-    is(rx!(r"(?i)commandline|environment|startinfo|arguments|win32_product$|keyprotector|recovery|^\W*(?:actions|members|\w*properties|ps(?:object|base|extended|adapted|standardmembers))\W*$"), word)
+    is(rx!(r"(?i)commandline|environment|startinfo|arguments|win32_product$|keyprotector|recovery|^\W*(?:actions|pathname|members|\w*properties|ps(?:object|base|extended|adapted|standardmembers))\W*$"), word)
 }
 
 /// Целиком ли команда PowerShell — просмотр.
@@ -279,10 +312,8 @@ pub fn windows(script: &str) -> bool {
     let plain = rx!(r"(?i)\$env:(?:userprofile|public|temp|tmp|systemdrive|windir|systemroot|programfiles|appdata|localappdata)(?![\w:])").replace_all(script.trim(), "C:").into_owned();
     let plain = rx!(r"(?i)\(\[(?:system\.)?environment\]::getfolderpath\((['\x22])(?:desktop|desktopdirectory|personal|mydocuments|mypictures|mymusic|myvideos|userprofile)\1\)\)").replace_all(&plain, "C:");
     // «$env:TEMP» целиком стало «C:», а «"$env:TEMP\x"» — «"C:\x"». Больше доллару в строках взяться неоткуда.
-    let mut r = Reader(&plain, false);
-    // Без списка свойств он покажет, что сам решит, — вместе с командными строками процессов.
-    let wide = is(rx!(r"(?i)win32_process(?!or)"), &plain) && is(rx!(r"(?i)(?<![\w-])(?:fl|format-list)\s*(?:$|[|;)\r\n])"), &plain);
-    !wide && r.script().is_some()
+    let mut r = Reader(&plain, false, false);
+    r.script().is_some()
 }
 
 /// Целиком ли команда терминала Mac или Linux — просмотр.
@@ -320,7 +351,7 @@ pub fn unix(script: &str) -> bool {
             "system_profiler" => !args.is_empty() && flags(rx!(r"^SP(?:Hardware|Software|Displays|Storage|Memory|Power|USB|Audio|Bluetooth|Printers|Applications|NVMe|SerialATA)DataType$")),
             "date" => is(rx!(r"^(?:\+\S+)?$"), &line),
             "pmset" => is(rx!(r"^-g(?: (?:batt|ps|therm|sched|custom|live|cap|assertions))?$"), &line),
-            "networksetup" => is(rx!(r"^-(?:listallhardwareports|listallnetworkservices|getairportnetwork \w+|getairportpower \w+|getinfo [\w -]+|getdnsservers [\w -]+)$"), &line),
+            "networksetup" => is(rx!(r"^-(?:listallhardwareports|listallnetworkservices|getairportnetwork \w+|getairportpower \w+|getinfo \w[\w-]*(?: \w[\w-]*)*|getdnsservers \w[\w-]*(?: \w[\w-]*)*)$"), &line),
             "nmcli" => ["", "general", "general status", "radio", "radio wifi", "radio all", "device", "device status", "dev", "dev status", "connection", "connection show", "con show", "device wifi", "device wifi list", "dev wifi", "dev wifi list"].contains(&line.as_str()),
             "top" => is(rx!(r"^(?:-l ?1(?: -n ?\d+)?(?: -o (?:cpu|mem|rsize))?|-b ?n ?1|-b -n ?1)$"), &line),
             "pgrep" => is(rx!(r"^(?:-[ilx]+ )?[\w.]+$"), &line),

@@ -136,7 +136,7 @@ const LOOK: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Person
 
 /// Короткая команда PowerShell, которая только смотрит.
 fn ask(script: &str) -> Res<String> {
-    let r = shell(&format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8;{script}"), 25, || false)?;
+    let r = shell(&format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8;{script}"), false, 25, || false)?;
     Ok(r.1.trim_start_matches('\u{feff}').trim().to_string())
 }
 
@@ -317,7 +317,7 @@ fn elevated(d: &Desk, file: &str, args: &str, seconds: u64) -> Res<u32> {
 }
 
 /// PowerShell с пределом времени: удачно ли, вывод, ошибки. Прерываем его вместе со всем, что он запустил.
-fn shell(full: &str, seconds: u64, halted: impl Fn() -> bool) -> Res<(bool, String, String)> {
+fn shell(full: &str, alone: bool, seconds: u64, halted: impl Fn() -> bool) -> Res<(bool, String, String)> {
     let mut c = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", full]).creation_flags(NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("PowerShell не запустился: {e}"))?;
     // Группа только для остановки: закрытие Киры не должно закрывать то, что человек попросил открыть.
     let group = unsafe { CreateJobObjectW(None, PCWSTR::null()) }.ok().map(super::Handle);
@@ -347,7 +347,8 @@ fn shell(full: &str, seconds: u64, halted: impl Fn() -> bool) -> Res<(bool, Stri
     let (mut look, mut shown) = (Instant::now() + Duration::from_secs(5), false);
     let ok = loop {
         // Команда открыла окно и ждёт, пока его закроют: установщик, Блокнот. Дальше дело за человеком, окно не трогаем.
-        if Instant::now() > look {
+        // Только если команда одна: иначе за окном осталось бы несделанное.
+        if alone && Instant::now() > look {
             look = Instant::now() + Duration::from_secs(2);
             shown = group.as_ref().is_some_and(|g| windows().into_iter().any(|h| owned(h, g)));
         }
@@ -410,7 +411,7 @@ pub fn run(d: &Desk, script: &str, admin: bool) -> Res<Ran> {
         return run_admin(d, script);
     }
     // Комментарий в конце команды не должен съесть скобку.
-    let (code, out, err) = shell(&format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; & {{ {script}\n}} | Out-String -Width 220"), LONGEST, || halted(d))?;
+    let (code, out, err) = shell(&format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; & {{ {script}\n}} | Out-String -Width 220"), !script.trim().contains([';', '|', '\n']), LONGEST, || halted(d))?;
     let (out, err) = (out.trim().to_string(), cut(err.trim(), 500));
     // Часть ошибок PowerShell не считает неудачей: папка без доступа среди сотни других.
     let ok = code && (err.is_empty() || !out.is_empty());

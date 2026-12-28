@@ -2,7 +2,8 @@
 
 use kira_core::screen::Element;
 use std::sync::mpsc::{channel, Sender};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, VARIANT_FALSE};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
@@ -59,18 +60,28 @@ impl Uia {
     pub fn read(&self, window: isize, browser: bool) -> Result<Items, String> {
         self.ask(Duration::from_secs(8), move |a| unsafe { read(a, window, browser) })
     }
-    /// Щёлкнуть переключатель по имени, без мыши. Не ответил вовремя — значит, Windows спрашивает человека.
+    /// Щёлкнуть переключатель по имени, без мыши. Нажали, а ответа нет — значит, Windows спрашивает человека.
     pub fn toggle(&self, window: isize, name: &str) -> Result<(), String> {
+        const WAIT: u8 = 0;
+        const PRESSED: u8 = 1;
+        const LATE: u8 = 2;
         let name = name.to_string();
-        let r = self.ask(Duration::from_secs(3), move |a| unsafe {
+        let step = Arc::new(AtomicU8::new(WAIT));
+        let s = step.clone();
+        let r = self.ask(Duration::from_secs(8), move |a| unsafe {
             let named = a.CreatePropertyCondition(UIA_NamePropertyId, &windows::core::VARIANT::from(name.as_str()))?;
             let can = a.CreatePropertyCondition(UIA_IsTogglePatternAvailablePropertyId, &windows::core::VARIANT::from(true))?;
             let e = a.ElementFromHandle(HWND(window as *mut _))?.FindFirst(TreeScope_Subtree, &a.CreateAndCondition(&named, &can)?)?;
-            e.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)?.Toggle()
+            let p = e.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)?;
+            // Нашли слишком поздно — не трогаем: нажмёт мышь, и вышло бы два раза.
+            if s.compare_exchange(WAIT, PRESSED, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+                return Ok(());
+            }
+            p.Toggle()
         });
         match r {
-            Err(e) if e != SILENT => Err(e),
-            _ => Ok(()),
+            Err(e) if e == SILENT && step.compare_exchange(WAIT, LATE, Ordering::SeqCst, Ordering::SeqCst) == Err(PRESSED) => Ok(()),
+            r => r,
         }
     }
     /// Выделенный текст поля в фокусе и можно ли его заменить. None — программа об этом не сообщает.

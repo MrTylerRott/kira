@@ -366,7 +366,7 @@ impl Agent {
                             // Просили изменить, она только посмотрела, а говорит, что всё сделано. Второй раз — честно сказать, что нет.
                             if !touched && claims(t) && wants_change(request) {
                                 if warned {
-                                    return Ok(reply("Не получилось: до дела не дошло, ничего не изменилось. Скажите иначе.", End::Failed, &done));
+                                    return Ok(reply(&format!("Ничего не менялось, был только просмотр. Ответ модели: {t}"), End::Failed, &done));
                                 }
                                 warned = true;
                                 done.push("done -> не принято: ты ничего не изменил, только смотрел. Дай команду, которая это сделает, или честно скажи, почему нельзя".into());
@@ -473,14 +473,17 @@ fn hollow(t: &str, request: &str) -> bool {
 
 /// Просят что-то изменить, а не узнать.
 fn wants_change(request: &str) -> bool {
-    crate::ru::is(crate::rx!(r"(?<!\w)(?:(?:переимену|удал|перемест|перенес|созда|скопиру|(?:за|рас)паку|очист|установ|обнов|измен|помен|(?:пере)?запуст|останов|заверш|включ|выключ|отключ|синхронизиру)(?:й|и|ь)(?:те)?|rename|delete|remove|move|create|copy|zip|unzip|empty|install|uninstall|update|change|restart|stop|turn (?:on|off)|enable|disable)(?!\w)"), &norm(request))
+    let s = norm(request);
+    // По-английски глагол и вопрос выглядят одинаково: «when did I last restart» — не просьба.
+    let asks = crate::ru::is(crate::rx!(r"^(?:when|what|what's|which|did|is|are|was|were|do|does|has|have|why|how|where|who|когда|какая|какой|какие|почему|сколько)(?!\w)"), &s);
+    !asks && crate::ru::is(crate::rx!(r"(?<!\w)(?:переимену|удал|перемест|перенес|созда|скопиру|(?:за|рас)паку|очист|установ|обнов|измен|поменя|(?:пере)?запуст|останов|заверш|включ|выключ|отключ|синхронизиру)(?:й|и|ь)(?:те)?(?!\w)|(?:^|(?<!\w)(?:please|you|and|then|to) )(?:rename|delete|remove|move|create|copy|zip|unzip|empty|install|uninstall|update|change|restart|stop|turn (?:on|off)|enable|disable)(?!\w)"), &s)
 }
 
 /// Говорит, что дело сделано. Честное «не удалось», «уже» и «нет» сюда не входят.
 fn claims(t: &str) -> bool {
     let s = norm(&t.replace('’', "'"));
     crate::ru::is(crate::rx!(r"(?<!\w)(?:готово|сделан\w*|(?:переименов|удал|перемещ|перемест|перенес|скопиров|(?:за|рас)паков|очищ|очист|установ|обнов|измен|поменя|(?:пере)?запу(?:щ|ст)|останов|заверш|включ|выключ|отключ|синхронизиров)л?(?:ен|ан|ил|ал|л|т)?[аоы]?|созда[нл][аоы]?|done|renamed|deleted|removed|moved|created|copied|zipped|emptied|installed|uninstalled|updated|changed|restarted|stopped|turned|enabled|disabled)(?!\w)"), &s)
-        && !crate::ru::is(crate::rx!(r"(?<!\w)(?:не|нет|нельзя|уже|already|not|no|can't|couldn't|cannot|unable)(?!\w)"), &s)
+        && !crate::ru::is(crate::rx!(r"(?<!\w)(?:не|нет|нельзя|уже|и так|давно|еще со?|последн\w+|был[аои]? (?:включ|выключ|отключ|обновл)\w*|already|last|latest|not|no|can't|couldn't|cannot|unable)(?!\w)"), &s)
 }
 
 /// Просьба о компьютере, а не разговор: только на неё «не могу» без единой попытки — отговорка.
@@ -525,7 +528,13 @@ mod tests {
         for t in ["Файла план.txt нет на рабочем столе.", "Брандмауэр уже выключен.", "Не удалось: файл занят.", "I couldn’t rename the folder.", "На диске 40 гигабайт."] {
             assert!(!claims(t), "{t}");
         }
-        for q in ["какая у меня версия Windows", "сколько места на диске", "когда обновлялся антивирус", "что установлено на компьютере", "включён ли брандмауэр"] {
+        for t in ["Брандмауэр и так был выключен.", "Тёмная тема включена ещё со вчера.", "Базы антивируса обновлены сегодня утром, последняя версия.", "Брандмауэр был выключен.", "The firewall is already turned off."] {
+            assert!(!claims(t), "{t}");
+        }
+        for q in ["please delete the file", "can you restart the computer", "find it and rename it", "поменяй обои"] {
+            assert!(wants_change(q), "{q}");
+        }
+        for q in ["when did I last restart the computer?", "when was the last Windows update installed", "is there any update pending?", "did I turn off the firewall", "what's new in the latest update?", "какая у меня версия Windows", "сколько места на диске", "когда обновлялся антивирус", "что установлено на компьютере", "включён ли брандмауэр"] {
             assert!(!wants_change(q), "{q}");
         }
     }

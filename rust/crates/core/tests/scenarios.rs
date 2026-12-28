@@ -1494,6 +1494,6 @@ fn looking_is_not_doing() {
     if x.asked() {
         agree(&x, true);
     }
-    assert!(x.last().starts_with("Не получилось: до дела не дошло"), "{}", x.last());
+    assert!(x.last().starts_with("Ничего не менялось, был только просмотр"), "{}", x.last());
     assert!(x.srv.body(2).contains("ты ничего не изменил"));
 }
