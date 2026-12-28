@@ -182,8 +182,10 @@ static FIXED: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
         (r"(?:scroll|page) up|(?:scroll )?higher", "вверх"),
         (r"(?:scroll |go )?(?:to )?(?:the )?top(?: of the page)?", "в начало"),
         (r"(?:scroll |go )?(?:to )?(?:the )?(?:bottom|end)(?: of the page)?", "в конец"),
-        (r"what time is it(?: now| right now)?|what(?:'s| is) the time(?: now)?|(?:tell me )?the time", "который час"),
+        (r"what time is it(?: now| right now| right)?|what(?:'s| is) the time(?: now)?|(?:tell me )?the time", "который час"),
         (r"what(?:'s| is) (?:the date|today's date|the date today)|what day is (?:it|today)(?: today)?|what date is it(?: today)?|(?:tell me )?(?:the|today's) date", "какое сегодня число"),
+        (r"(?:(?:show|tell) (?:me )?)?(?:what(?:'s| is)?|(?:what|which) (?:programs?|apps?|applications?|process(?:es)?)(?: is| are)?) (?:using|loading|hogging|eating|taking|uses?|loads?|takes?|eats?)(?: up)?(?: (?:all|(?:the )?most)(?: of)?)?(?: (?:the|my))? (?:cpu|processor)(?: (?:the )?most)?(?: right)?(?: now)?", "что грузит процессор"),
+        (r"(?:sync|synchronize|synchronise) (?:the |my )?(?:(?:computer|system|pc|windows)(?:'?s)? )?(?:time|clock)(?: (?:on|of) (?:the|my|this) (?:computer|pc))?(?: with (?:the )?(?:internet|time server))?", "синхронизируй время"),
         (r"lock (?:the |my )?(?:computer|screen|pc)", "заблокируй компьютер"),
         (r"(?:shut ?down|turn off|power off) (?:the |my )?(?:computer|pc)", "выключи компьютер"),
         (r"(?:restart|reboot) (?:the |my )?(?:computer|pc)", "перезагрузи компьютер"),
@@ -522,7 +524,8 @@ mod tests {
     fn quick_commands_work_in_english() {
         let a = |t: &str| instant::match_(t).map(|a| a.act);
         assert_eq!(a("Set the volume to thirty percent."), Some(Act::Volume { op: "set", value: 30 }));
-        assert_eq!(a("what time is it"), Some(Act::Time));
+        assert_eq!((a("what time is it"), a("What time is it right now?")), (Some(Act::Time), Some(Act::Time)));
+        assert_eq!(to_ru("move the window right now").as_deref(), Some("окно вправо"));
         assert_eq!(a("press enter"), Some(Act::Press("enter".into())));
         assert_eq!(a("Type Good morning!"), Some(Act::Type("Good morning!".into())));
         assert_eq!(a("set a timer for two hours"), Some(Act::Timer { seconds: 7200, label: String::new() }));

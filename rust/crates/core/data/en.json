@@ -11718,5 +11718,25 @@
 [
 "Windows не дала изменить громкость.",
 "Windows did not let me change the volume."
+],
+[
+"Сейчас программы процессор почти не грузят.",
+"Programs are barely using the processor right now."
+],
+[
+"Процессор грузят: {}.",
+"Using the processor: {}."
+],
+[
+"Часы сверены. Сейчас {}.",
+"The clock is synced. It is {}."
+],
+[
+"Не получилось сверить часы: сервер времени не ответил или система не разрешила.",
+"I could not sync the clock: the time server did not answer or the system did not allow it."
+],
+[
+"часы",
+"the clock"
 ]
 ]

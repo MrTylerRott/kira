@@ -187,8 +187,12 @@ impl Desktop for Os {
     }
     fn state(&self, what: &str) -> Res<String> { Ok(self.set.lock().unwrap().get(what).cloned().unwrap_or("on".into())) }
     fn set(&self, what: &str, v: &str) -> Res<()> { self.set.lock().unwrap().insert(what.into(), v.into()); self.act(format!("set {what} {v}")) }
+    fn load(&self) -> Vec<(String, f64)> { vec![("Chrome".into(), 21.4), ("Word".into(), 3.2), ("Telegram".into(), 0.3)] }
     fn run(&self, script: &str, admin: bool) -> Res<kira_core::system::Ran> {
         self.act(format!("run {}{script}", if admin { "admin " } else { "" }))?;
+        if script.contains("w32tm") && self.set.lock().unwrap().contains_key("clock") {
+            return Ok(kira_core::system::Ran { ok: false, out: "The computer did not resync because no time data was available.".into() });
+        }
         Ok(kira_core::system::Ran { ok: !script.contains("нет-такого"), out: format!("вывод: {script}") })
     }
 }
@@ -1429,13 +1433,39 @@ fn a_hidden_command_never_runs_and_the_model_is_told() {
 
 #[test]
 fn a_promise_is_sent_back_once() {
-    let x = helper(&["done \"Сейчас проверю.\"", "run \"Процессор\" Get-Process", "done \"Больше всего занимает Хром.\""], true);
-    x.a.command("что грузит процессор");
+    let x = helper(&["done \"Сейчас проверю.\"", "run \"Память\" Get-Process", "done \"Больше всего занимает Хром.\""], true);
+    x.a.command("что съедает всю память");
     assert_eq!(x.last(), "Больше всего занимает Хром.");
     assert_eq!(x.os.did(), ["run Get-Process"]);
     let y = helper(&["done \"Сейчас проверю.\"", "done \"Сейчас проверю ещё раз.\""], true);
-    y.a.command("что грузит процессор");
+    y.a.command("что съедает всю память");
     assert_eq!(y.last(), "Сейчас проверю ещё раз.");
+}
+
+#[test]
+fn the_processor_is_named_without_a_model() {
+    let x = helper(&[], false);
+    x.a.command("какие программы грузят процессор");
+    assert_eq!(x.last(), "Процессор грузят: Chrome 21%, Word 3%.");
+    assert!(x.os.did().is_empty() && x.view.detail.lock().unwrap().is_empty() && x.srv.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_clock_is_synced_and_a_silent_server_is_admitted() {
+    let x = helper(&[], false);
+    x.a.command("синхронизируй время");
+    assert!(agree(&x, true).contains("управлять компьютером"));
+    assert!(x.last().starts_with("Часы сверены. Сейчас "), "{}", x.last());
+    assert!(matches!(x.os.did().as_slice(), [one] if one.starts_with("run admin ") && one.contains("w32tm /resync")), "{:?}", x.os.did());
+    x.os.set.lock().unwrap().insert("clock".into(), "silent".into());
+    x.view.answers.lock().unwrap().clear();
+    x.a.command("сверь часы");
+    assert_eq!(x.last(), "Не получилось сверить часы: сервер времени не ответил или система не разрешила.");
+    let y = helper(&[], false);
+    y.a.command("синхронизируй время");
+    agree(&y, false);
+    assert_eq!(y.last(), "Хорошо, настройки компьютера не трогаю.");
+    assert!(y.os.did().is_empty() && x.srv.seen.lock().unwrap().is_empty() && y.srv.seen.lock().unwrap().is_empty());
 }
 
 #[test]

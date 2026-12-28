@@ -18,7 +18,7 @@ fn action(a: &Action) -> Value {
         Act::Volume { op, .. } | Act::Media { op, .. } | Act::Window(op) | Act::Power(op) => json!({"op": op}),
         Act::Timer { seconds, label } => json!({"seconds": seconds, "label": label}),
         Act::Wait(ms) => json!({"ms": ms}),
-        Act::Screenshot | Act::Time | Act::Date | Act::Hard => json!({}),
+        Act::Screenshot | Act::Time | Act::Date | Act::Load | Act::Clock | Act::Hard => json!({}),
         // В Python-версии этого не было.
         Act::Close { name, .. } => json!({"name": name}),
         Act::Set { what, value } => json!({"what": what, "value": value}),

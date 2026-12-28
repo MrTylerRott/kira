@@ -120,6 +120,7 @@ pub fn run(d: &Desk, script: &str, admin: bool) -> Res<Ran> {
 pub fn check(d: &Desk) -> Vec<String> {
     let mut out = vec![format!("проигрыватели: {:?}", players()), format!("программы: {:?}", programs())];
     out.extend(kira_core::system::SWITCHES.iter().map(|s| format!("{}: {:?}", s.0, state(s.0))));
+    out.push(kira_core::load::tell(&kira_core::load::measure()));
     out.push(format!("команда: {:?}", run(d, "df -h / | tail -1; echo \"два слова\"", false)));
     out
 }

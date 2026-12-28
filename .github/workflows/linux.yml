@@ -40,6 +40,15 @@ jobs:
           cargo test --release -p kira-guard -p kira-core --no-fail-fast; mkdir -p app/dll; cargo test --release -p kira --bins
           # Движок моделей этого компьютера скачивается и запускается; где его нет, программа говорит об этом словами.
           cargo test --release -p kira-core --lib engine_runs_here -- --ignored --nocapture
+          # Часы: сначала служба, которая здесь стоит, потом systemd-timesyncd. Где сверка удалась, закрываем порт времени: теперь успеха быть не должно.
+          clock() { cargo test --release -p kira-core --lib "$1" -- --ignored --nocapture; }
+          port() { for t in iptables ip6tables; do sudo $t "$1" OUTPUT -p udp --dport 123 -j DROP; done; }
+          both() {
+            systemctl is-active chrony systemd-timesyncd || true
+            if clock the_clock_is_synced_here; then port -I; clock a_silent_time_server_is_not_a_success; port -D; else echo "::warning::часы не сверились ($1), молчащий сервер не проверен"; fi
+          }
+          both 'как есть'; sudo systemctl stop chrony 2>/dev/null || true
+          if sudo apt-get install -y -qq systemd-timesyncd >/dev/null; then both timesyncd; else echo '::warning::systemd-timesyncd не поставился'; fi
       - name: Программа
         # Возможности, которых нет в открытой сборке, включает переменная репозитория: docs/open-source/auth.md.
         env: { FEATURES: '${{ vars.KIRA_FEATURES }}', APPIMAGE_EXTRACT_AND_RUN: '1' }

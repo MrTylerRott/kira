@@ -33,6 +33,10 @@ pub enum Act {
     Timer { seconds: u64, label: String },
     Time,
     Date,
+    /// какие программы грузят процессор
+    Load,
+    /// сверить часы с интернетом
+    Clock,
     Wait(u64),
     Say(String),
     Done(String),
@@ -83,6 +87,8 @@ impl Action {
             Act::Timer { .. } => "timer",
             Act::Time => "time",
             Act::Date => "date",
+            Act::Load => "load",
+            Act::Clock => "clock",
             Act::Wait(_) => "wait",
             Act::Say(_) => "say",
             Act::Done(_) => "done",

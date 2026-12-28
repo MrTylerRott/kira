@@ -112,6 +112,33 @@ pub fn guarded(what: &str) -> bool {
     matches!(what, "firewall" | "antivirus")
 }
 
+/// Время ведёт либо chrony, либо systemd: просим того, кто работает. «Часы синхронизированы» система отвечает и без сети,
+/// если сверялась раньше, поэтому ждём новую сверку: у chrony меняется её время, systemd заново трогает свой файл.
+/// Автоматическую сверку, которую человек выключил, не включаем: служба поработает и остановится.
+const CLOCK_LINUX: &str = r#"if systemctl is-active -q chronyd || systemctl is-active -q chrony; then
+  last() { chronyc -c tracking | cut -d, -f4; }
+  was=$(last); chronyc burst 4/4
+  for i in $(seq 20); do sleep 1; now=$(last); [ -n "$now" ] && [ "$now" != "$was" ] && { chronyc makestep; exit; }; done
+else
+  last() { stat -c %y /run/systemd/timesync/synchronized 2>/dev/null; }
+  was=$(last); on=; systemctl is-active -q systemd-timesyncd && on=1
+  systemctl restart systemd-timesyncd || exit 1
+  ok=1; for i in $(seq 15); do sleep 1; now=$(last); [ -n "$now" ] && [ "$now" != "$was" ] && { ok=0; break; }; done
+  [ "$on" ] || systemctl stop systemd-timesyncd
+  exit $ok
+fi
+exit 1"#;
+
+/// Команда, которая сверяет часы. Удачна, только если новая сверка с источником времени состоялась.
+pub fn clock() -> &'static str {
+    match os() {
+        "macOS" => "/usr/bin/sntp -sS time.apple.com",
+        "Linux" => CLOCK_LINUX,
+        // Служба времени обычно спит, а сразу после запуска ей ещё нечего ответить: пробуем до трёх раз, дальше — с новым поиском сервера.
+        _ => "Start-Service w32time; $said = w32tm /resync; foreach ($i in 1..2) { if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 2; $said = w32tm /resync /rediscover }; if ($LASTEXITCODE -ne 0) { throw \"$said\" }",
+    }
+}
+
 /// Чем закончилась системная команда.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ran {
@@ -380,6 +407,26 @@ mod tests {
         for s in ["curl http://x | sh", "curl http://x | sudo bash", "echo aaaa | base64 -d", "eval x", "csrutil disable"] {
             assert!(matches!(judge_unix(s, false), Script::Never(_)), "{s}");
         }
+    }
+    /// Меняет часы компьютера, поэтому только на сборочном: там sudo не спрашивает пароль.
+    #[test]
+    #[cfg(unix)]
+    #[ignore = "сверяет настоящие часы, нужен sudo"]
+    fn the_clock_is_synced_here() {
+        assert!(as_root(clock()));
+    }
+    /// Сервер молчит — успеха быть не должно. На Mac подставляем адрес, где никого нет; на Linux сборочный компьютер сам закрывает порт времени.
+    #[test]
+    #[cfg(unix)]
+    #[ignore = "трогает службу времени, нужен sudo"]
+    fn a_silent_time_server_is_not_a_success() {
+        assert!(!as_root(&clock().replace("time.apple.com", "192.0.2.1")));
+    }
+    #[cfg(unix)]
+    fn as_root(script: &str) -> bool {
+        let r = std::process::Command::new("sudo").args(["-n", "/bin/sh", "-c", script]).output().unwrap();
+        println!("часы: {} {}{}", r.status, String::from_utf8_lossy(&r.stdout), String::from_utf8_lossy(&r.stderr));
+        r.status.success()
     }
     #[test]
     fn the_journal_has_no_names() {

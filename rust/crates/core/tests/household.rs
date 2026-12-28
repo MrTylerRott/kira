@@ -214,6 +214,10 @@ impl Desktop for Pc {
         self.set.lock().unwrap().insert(key, brightness(v, Some(50)).map_or(v.to_string(), |n| n.to_string()));
         self.log(format!("set {what} {v}"))
     }
+    fn load(&self) -> Vec<(String, f64)> {
+        let _ = self.log("load".into());
+        vec![("Chrome".into(), 21.4), ("Word".into(), 3.2), ("Telegram".into(), 0.3)]
+    }
     fn run(&self, script: &str, admin: bool) -> Res<Ran> {
         self.log(format!("run {}{script}", if admin { "admin " } else { "" }))?;
         // Команда открыла окно: оно и оказывается впереди.

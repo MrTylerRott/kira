@@ -463,9 +463,17 @@ pub fn check(d: &Desk) -> Vec<String> {
         out.push(format!("{}: {:?}", s.0, state(s.0)));
     }
     out.push(format!("команда: {:?}", run(d, "Get-PSDrive C | Select-Object @{n='Свободно';e={[math]::Round($_.Free/1GB)}} # проверка \"кавычек\"", false)));
+    let at = Instant::now();
+    out.push(format!("{} {:.1} с", kira_core::load::tell(&kira_core::load::measure()), at.elapsed().as_secs_f64()));
     out.push(format!("ошибка: {:?}", run(d, "Get-Item C:\\нет-такого", false).map(|r| r.ok)));
     // Меняет настройки: только по прямой просьбе разработчика, на стенде.
     if std::env::var_os("KIRA_CHECK_SWITCHES").is_some() {
+        let at = Instant::now();
+        let r = run(d, kira_core::system::clock(), true);
+        out.push(format!("часы: {r:?}, {:.1} с", at.elapsed().as_secs_f64()));
+        // Та же команда при закрытом порте времени: успеха быть не должно.
+        let silent = format!("New-NetFirewallRule -DisplayName KiraCheck -Direction Outbound -Protocol UDP -RemotePort 123 -Action Block | Out-Null; w32tm /query /source; try {{ {} }} finally {{ Remove-NetFirewallRule -DisplayName KiraCheck }}", kira_core::system::clock());
+        out.push(format!("часы, сервер молчит: {:?}", run(d, &silent, true)));
         for (what, to) in [("theme", "dark"), ("theme", "light"), ("firewall", "off"), ("firewall", "on"), ("antivirus", "off"), ("antivirus", "on")] {
             let r = set(d, what, to);
             std::thread::sleep(Duration::from_millis(if what == "antivirus" { 5000 } else { 500 }));

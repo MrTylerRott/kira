@@ -26,6 +26,7 @@ pub mod lang;
 pub mod library;
 pub mod light;
 pub mod llm;
+pub mod load;
 pub mod live;
 pub mod me;
 pub mod looks;

@@ -459,7 +459,7 @@ impl Assistant {
                 }
                 continue;
             }
-            match instant::match_(&s.text).filter(|a| !matches!(a.act, Act::Time | Act::Date)) {
+            match instant::match_(&s.text).filter(|a| !matches!(a.act, Act::Time | Act::Date | Act::Load)) {
                 Some(a) => {
                     let r = self.ex.run(&a, None);
                     if r.stopped {

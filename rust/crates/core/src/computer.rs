@@ -289,6 +289,23 @@ impl Executor {
         })
     }
 
+    /// Сверить часы. Команда своя и всегда одна, поэтому показывать её незачем: права администратора спросит сама система.
+    pub(crate) fn clock(&self) -> Res<Outcome> {
+        if !(self.control)() {
+            return Ok(halt("Хорошо, настройки компьютера не трогаю."));
+        }
+        (self.hold)(true);
+        let r = self.os.run(system::clock(), true);
+        (self.hold)(false);
+        let r = r?;
+        if r.ok {
+            let n = chrono::Local::now();
+            return Ok(seen(format!("Часы сверены. Сейчас {}.", n.format("%H:%M"))));
+        }
+        log::warn!("часы не сверены: {}", cut(&r.out, 200));
+        Ok(no("Не получилось сверить часы: сервер времени не ответил или система не разрешила."))
+    }
+
     // -- системные команды --------------------------------------------------------------
 
     pub(crate) fn script(&self, a: &Action, about: &str, script: &str, admin: bool) -> Res<Outcome> {

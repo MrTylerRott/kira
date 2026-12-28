@@ -164,7 +164,7 @@ impl Executor {
             self.journal.add(what, back);
         }
         // Ни напечатанное, ни вывод системных команд, ни названия песен в журнал не попадают.
-        let said = if matches!(a.act, Act::Type(_) | Act::Run { .. } | Act::Media { .. } | Act::Play { .. }) { String::new() } else { cut(&r.text, 120) };
+        let said = if matches!(a.act, Act::Type(_) | Act::Run { .. } | Act::Load | Act::Media { .. } | Act::Play { .. }) { String::new() } else { cut(&r.text, 120) };
         let what = if let Act::Run { script, .. } = &a.act { cut(script, 400) } else { a.safe() };
         let mut t = self.trace.lock().unwrap();
         if t.len() < 40 {
@@ -238,6 +238,7 @@ impl Executor {
                 (format!("программа «{}»", app.name), Back::Do(Box::new(move || os.launch(&app))))
             }
             Act::Run { about, .. } => (format!("команда «{}»", cut(about, 40)), Back::Never),
+            Act::Clock => ("часы".into(), Back::Never),
             Act::Window("close") => {
                 let p = os.place()?;
                 (format!("окно «{}»", cut(&p.title, 40)), Back::Reopen(p))
@@ -393,6 +394,8 @@ impl Executor {
                 let n = Local::now();
                 yes(format!("Сегодня {}, {} {}.", DAYS[n.weekday().num_days_from_monday() as usize], n.day(), MONTHS[n.month0() as usize]))
             }
+            Act::Load => yes(crate::load::tell(&os.load())),
+            Act::Clock => return self.clock(),
             Act::Wait(_) | Act::Say(_) | Act::Done(_) | Act::Ask(_) | Act::Hard => no("Не действие."),
         })
     }

@@ -155,6 +155,11 @@ pub trait Desktop: Send + Sync {
         Err(NOT_HERE.into())
     }
 
+    /// Программы и их доля процессора в процентах, самые тяжёлые впереди.
+    fn load(&self) -> Vec<(String, f64)> {
+        crate::load::measure()
+    }
+
     // Нужно только возможностям по желанию.
     /// Окно, с которым работает человек; 0 — нет такого.
     fn front(&self) -> isize {
