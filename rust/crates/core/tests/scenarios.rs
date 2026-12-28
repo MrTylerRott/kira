@@ -1507,3 +1507,14 @@ fn rambling_is_not_a_command() {
     assert!(x.srv.body(1).contains("не разобран"));
     assert!(x.last().starts_with("Уточните"), "{}", x.last());
 }
+
+#[test]
+fn volume_changes_once() {
+    // Модель видит просьбу заново на каждом шаге: второй раз убавлять и ставить музыку на паузу незачем.
+    let x = helper(&["volume 20", "volume 10", "done \"Стало вдвое тише.\""], false);
+    x.a.command("сделай звук вполовину тише");
+    assert!(wait(|| !x.view.answers.lock().unwrap().is_empty()));
+    assert_eq!(x.os.did(), ["volume set 20"]);
+    assert!(x.srv.body(x.srv.asked().len() - 1).contains("уже изменена"));
+    assert_eq!(x.last(), "Стало вдвое тише.");
+}

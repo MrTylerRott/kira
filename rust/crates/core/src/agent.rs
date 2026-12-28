@@ -285,6 +285,8 @@ impl Agent {
         let (mut mine, mut searched, mut moved, mut nudged) = (false, false, false, false);
         // touched — было хоть одно дело, которое что-то меняет; warned — уже сказали, что менять ещё не начинали.
         let (mut touched, mut warned) = (!done.is_empty(), false);
+        // В каком ходе менялась громкость. Модель каждый раз видит просьбу заново и убавляла бы снова и снова.
+        let mut loud: Option<usize> = None;
         for round in 0..ROUNDS {
             (talk.status)("Смотрю на экран");
             let screen = self.os.screen();
@@ -388,6 +390,12 @@ impl Agent {
                         acted = true;
                         break 'turn;
                     }
+                    let volume = matches!(&a.act, Act::Volume { op: "up" | "down" | "set", .. });
+                    if volume && loud.is_some_and(|was| was < round) {
+                        done.push(format!("{} -> не нужно: громкость по этой просьбе уже изменена. Осталось другое — делай, иначе ответь done", shown(&line, 120)));
+                        acted = true;
+                        break 'turn;
+                    }
                     let n = repeats.entry(format!("{:?}", a.act)).or_insert(0);
                     *n += 1;
                     if *n > 1 {
@@ -403,9 +411,10 @@ impl Agent {
                             std::thread::sleep(Duration::from_millis(50));
                         }
                         done.push(line.trim().into());
-                        acted = true;
+                        (acted, loud) = (true, None);
                         continue;
                     }
+                    let level = if volume { self.os.level() } else { None };
                     let a = self.ex.tame(a, request, &screen);
                     talk.guard.expect();
                     mine |= matches!(&a.act, Act::Open { name, .. } if (self.ex.own)(name, false));
@@ -415,8 +424,14 @@ impl Agent {
                         return Ok(reply(r.text, End::Stopped, &done));
                     }
                     let much = matches!(a.act, Act::Run { .. });
-                    let told = if r.text.is_empty() { "сделано" } else { &r.text };
-                    done.push(format!("{} -> {}", shown(&line, if much { 400 } else { 120 }), if much { cut(told, 1800) } else { shown(told, 200) }));
+                    let mut told = if r.text.is_empty() { "сделано".to_string() } else { r.text.clone() };
+                    if volume && r.ok {
+                        loud = Some(round);
+                        if let (Some((was, _)), Some((now, _))) = (level, self.os.level()) {
+                            told = format!("{told} Было {was}%, стало {now}%: громкость изменена");
+                        }
+                    }
+                    done.push(format!("{} -> {}", shown(&line, if much { 400 } else { 120 }), if much { cut(&told, 1800) } else { shown(&told, 200) }));
                     sure &= r.ok && r.sure;
                     touched |= match &a.act {
                         Act::Find { .. } | Act::Search(_) => false,
