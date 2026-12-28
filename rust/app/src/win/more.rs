@@ -237,6 +237,22 @@ fn speakers() -> windows::core::Result<IAudioEndpointVolume> {
         e.GetDefaultAudioEndpoint(eRender, eConsole)?.Activate(CLSCTX_ALL, None)
     }
 }
+/// Ровно на столько процентов, сразу и без окна громкости. Клавиши шагают по 2 % и срабатывают не сразу.
+pub fn volume(op: &str, value: u32) -> windows::core::Result<()> {
+    let s = speakers()?;
+    let step = if value == 0 { 10 } else { value } as f32 / 100.0;
+    unsafe {
+        let to = |v: f32| s.SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), std::ptr::null());
+        match op {
+            "mute" => return s.SetMute(!s.GetMute()?.as_bool(), std::ptr::null()),
+            "set" => to(value as f32 / 100.0)?,
+            "up" => to(s.GetMasterVolumeLevelScalar()? + step)?,
+            _ => return to(s.GetMasterVolumeLevelScalar()? - step),
+        }
+        // Просят громче, а звук выключен: включить.
+        s.SetMute(false, std::ptr::null())
+    }
+}
 pub fn level() -> Option<(u32, bool)> {
     let s = speakers().ok()?;
     unsafe { Some(((s.GetMasterVolumeLevelScalar().ok()? * 100.0).round() as u32, s.GetMute().ok()?.as_bool())) }

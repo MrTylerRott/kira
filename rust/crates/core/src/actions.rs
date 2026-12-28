@@ -187,11 +187,13 @@ pub fn parse_line(line: &str) -> Option<Action> {
         "wait" => Act::Wait(first_number(rest).unwrap_or(500).min(3000)),
         "volume" => {
             let (low, n) = (text.trim().to_lowercase(), first_number(&text).map(|n| n.min(100) as u32));
-            let word = |w: &str| low.split(|c: char| !c.is_alphabetic()).any(|x| x == w);
+            let word = |all: &[&str]| low.split(|c: char| !c.is_alphabetic()).any(|x| all.contains(&x));
             match n {
-                n if low.starts_with(['-', '−', '–']) || word("down") => Act::Volume { op: "down", value: n.unwrap_or(0) },
-                n if low.starts_with('+') || word("up") => Act::Volume { op: "up", value: n.unwrap_or(0) },
-                None if word("mute") => Act::Volume { op: "mute", value: 0 },
+                // «lower to 30», «down to 30» — не шаг, а уровень.
+                Some(n) if word(&["to"]) => Act::Volume { op: "set", value: n },
+                n if low.starts_with(['-', '−', '–']) || word(&["down", "lower", "decrease", "reduce", "quieter", "softer", "minus"]) => Act::Volume { op: "down", value: n.unwrap_or(0) },
+                n if low.starts_with('+') || word(&["up", "raise", "increase", "louder", "higher", "plus"]) => Act::Volume { op: "up", value: n.unwrap_or(0) },
+                None if word(&["mute"]) => Act::Volume { op: "mute", value: 0 },
                 n => Act::Volume { op: "set", value: n? },
             }
         }
@@ -246,7 +248,7 @@ mod tests {
         let a = |l: &str| parse_line(l).map(|x| x.act);
         let v = |op, value| Some(Act::Volume { op, value });
         for (line, want) in [("volume 40", v("set", 40)), ("volume -10", v("down", 10)), ("volume +15", v("up", 15)), ("volume down 10", v("down", 10)), ("volume up", v("up", 0)), ("volume mute", v("mute", 0)), ("volume \"-10\"", v("down", 10)),
-            ("press volumedown", v("down", 0)), ("press volume_up", v("up", 0)), ("press AudioLowerVolume", v("down", 0)), ("press XF86AudioRaiseVolume", v("up", 0)), ("press volumemute", v("mute", 0)), ("press ctrl+t", Some(Act::Press("ctrl+t".into())))] {
+            ("press volumedown", v("down", 0)), ("press volume_up", v("up", 0)), ("press AudioLowerVolume", v("down", 0)), ("press XF86AudioRaiseVolume", v("up", 0)), ("press volumemute", v("mute", 0)), ("volume lower 10", v("down", 10)), ("volume decrease by 10", v("down", 10)), ("volume reduce 10", v("down", 10)), ("volume increase by 5", v("up", 5)), ("volume down to 30", v("set", 30)), ("press ctrl+t", Some(Act::Press("ctrl+t".into())))] {
             assert_eq!(a(line), want, "{line}");
         }
     }

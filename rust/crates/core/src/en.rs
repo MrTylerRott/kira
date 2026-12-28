@@ -19,9 +19,9 @@ fn has_russian(s: &str) -> bool {
 
 const ONES: [&str; 20] = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
 const TENS: [&str; 8] = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
-/// Число цифрами или словами, до 199.
 /// Громкость компьютера, а не отдельной программы.
 const WHOSE: &str = r"(?:the )?(?:(?:computer|system|master|pc|laptop|mac)(?:'?s| s)? )?(?:volume|sound)(?: (?:on|of) (?:the|my) (?:computer|system|pc|laptop|mac))?";
+/// Число цифрами или словами, до 199.
 const N: &str = r"(?:\d{1,4}|(?:a |one )?hundred|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|an?)";
 const UNIT: &str = r"(?:seconds?|minutes?|mins?|hours?)";
 /// Время: 9, 9:30, 9 30 pm, half past six, noon.
@@ -268,7 +268,7 @@ pub fn to_ru(text: &str) -> Option<String> {
     }
     let down = |w: &str| ["down", "quieter", "lower", "decrease", "reduce", "softer"].contains(&w);
     let step = |w: &str, n: &str| Some(format!("сделай звук на {} процентов {}", number(n)?, if down(w) { "тише" } else { "громче" }));
-    if let Some(m) = c(rx!(&format!(r"^(?:turn |bring )?(?:{WHOSE}|it) (up|down)(?: by)? ({N})(?: percent)?$"))).or_else(|| c(rx!(&format!(r"^(?:turn |bring )(up|down) {WHOSE}(?: by)? ({N})(?: percent)?$")))).or_else(|| c(rx!(&format!(r"^(lower|decrease|reduce|raise|increase) {WHOSE} by ({N})(?: percent)?$")))) {
+    if let Some(m) = c(rx!(&format!(r"^(?:turn |bring )?(?:{WHOSE}|it) (up|down)(?: by)? ({N})(?: percent)?$"))).or_else(|| c(rx!(&format!(r"^(?:turn |bring )(up|down) {WHOSE}(?: by)? ({N})(?: percent)?$")))).or_else(|| c(rx!(&format!(r"^(lower|decrease|reduce|raise|increase) {WHOSE}(?: by)? ({N})(?: percent)?$")))) {
         return step(&m[1], &m[2]);
     }
     if let Some(m) = c(rx!(&format!(r"^(?:make |turn |set )?(?:{WHOSE}|it) (?:by )?({N})(?: percent)? (quieter|louder|lower|higher|softer)$"))) {
@@ -463,7 +463,7 @@ mod tests {
             ("Type Hello, World!", "напечатай Hello, World!"), ("press control S", "нажми ctrl s"), ("click the Save button", "нажми кнопку save"), ("go to youtube.com", "открой сайт youtube.com"),
             ("search for cat videos", "найди в интернете cat videos"), ("find the file report.pdf", "найди файл report.pdf"), ("translate this into German", "переведи это на немецкий"),
             ("Switch to the Groq model", "переключись на модель groq"), ("your name is Alice", "тебя зовут alice"), ("clear the chat", "очисти чат"), ("undo that", "верни как было"),
-            ("Turn the volume down by 10 percent", "сделай звук на 10 процентов тише"), ("make it 20% louder", "сделай звук на 20 процентов громче"), ("lower the computer volume by ten", "сделай звук на 10 процентов тише"), ("set the computer volume to 30", "громкость 30"),
+            ("Turn the volume down by 10 percent", "сделай звук на 10 процентов тише"), ("make it 20% louder", "сделай звук на 20 процентов громче"), ("lower the computer volume by ten", "сделай звук на 10 процентов тише"), ("reduce the volume 10%", "сделай звук на 10 процентов тише"), ("set the computer volume to 30", "громкость 30"),
             ("When I say \"start work\", open Chrome and Telegram", "когда я скажу «start work», открой chrome, открой telegram"),
             ("What does it say about warranty in my documents?", "в моих документах what does it say about warranty"), ("what's the error on my screen?", "посмотри на экран"),
         ] {

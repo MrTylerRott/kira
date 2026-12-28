@@ -281,8 +281,8 @@ impl Executor {
             Act::Volume { op, value } => {
                 os.volume(op, *value)?;
                 // «На 10 % тише»: говорим, сколько стало. Без числа молчим: и так слышно.
-                let now = if *op == "set" { Some(*value) } else if *value > 0 { os.level().map(|l| l.0) } else { None };
-                yes(now.map_or(String::new(), |v| format!("Громкость {v}%.")))
+                let now = if *op == "set" { Some((*value, false)) } else if *value > 0 { os.level() } else { None };
+                yes(now.map_or(String::new(), |(v, off)| if off { format!("Громкость {v}%, но звук выключен.") } else { format!("Громкость {v}%.") }))
             }
             Act::Media(op) => {
                 os.media(op)?;

@@ -249,6 +249,8 @@ mod tests {
         assert_eq!(by(&["Вот стих Фроста: «Two roads diverged in a yellow wood, and sorry I could not travel both.» Красиво?"], false), ["Вот стих Фроста", "EN Two roads diverged in a yellow wood, and sorry I could not travel both.", "Красиво?"]);
         assert_eq!(by(&["Конечно.", "Twinkle, twinkle, little star,", "How I wonder", "What you are!", "Little star.", "Понравилось?"], false), ["Конечно.", "EN Twinkle, twinkle, little star,", "EN How I wonder", "EN What you are!", "EN Little star.", "Понравилось?"]);
         assert_eq!(by(&["«The Road Not Taken» — это про выбор."], false), ["EN The Road Not Taken", "это про выбор."]);
+        // Название со служебными словами тоже: пусть лучше сменится голос, чем будет акцент.
+        assert_eq!(by(&["Вчера смотрел Lord of the Rings дома."], false), ["Вчера смотрел", "EN Lord of the Rings", "дома."]);
         // Названия остаются в своей фразе.
         for s in ["Открываю Google Chrome Remote Desktop.", "Скачай Visual Studio Code и Git.", "В Spotify играет Queen, 3 песни.", "Google Chrome."] {
             assert_eq!(by(&[s], false), [s]);

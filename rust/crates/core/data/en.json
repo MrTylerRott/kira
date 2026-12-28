@@ -2324,6 +2324,18 @@
 "Volume {}%."
 ],
 [
+"Громкость {}%, но звук выключен.",
+"Volume {}%, but the sound is muted."
+],
+[
+"Не получилось узнать, какая сейчас громкость. Возможно, она меняется на самом устройстве.",
+"I could not find out the current volume. It may be set on the device itself."
+],
+[
+"Не получилось узнать, какая сейчас громкость. Нужна программа wpctl или pactl.",
+"I could not find out the current volume. This needs the wpctl or pactl program."
+],
+[
 "Грузия",
 "Georgia"
 ],
@@ -8016,8 +8028,8 @@
 "Downloading {}: {}%"
 ],
 [
-"Скачиваю английский голос, около 350 МБ. Пока отвечаю обычным.",
-"Downloading the English voice, about 350 MB. Until then I’ll use the usual one."
+"Скачиваю английский голос, около 350 МБ. До тех пор английский текст звучит с русским акцентом.",
+"Downloading the English voice, about 350 MB. Until then English text has a Russian accent."
 ],
 [
 "Скачиваю живой голос: {}%",

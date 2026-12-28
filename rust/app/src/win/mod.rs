@@ -582,6 +582,8 @@ impl Desktop for Desk {
     }
 
     fn volume(&self, op: &str, value: u32) -> Res<()> {
+        let Err(e) = more::volume(op, value) else { return Ok(()) };
+        log::warn!("громкость напрямую не меняется, нажимаю клавиши: {e}");
         let many = |k: &str, n: u32| (0..n).try_for_each(|_| self.press(k));
         let step = if value == 0 { 5 } else { (value + 1) / 2 };
         match op {

@@ -250,6 +250,8 @@ pub struct App {
     muted: AtomicBool,
     /// английский голос уже скачивается
     fetching: AtomicBool,
+    /// Когда английский голос не скачался сам: повторять при каждой фразе незачем.
+    missed: Mutex<Option<Instant>>,
     /// в окошке ответа — образец из настроек
     trying: AtomicBool,
     loading: Mutex<()>,
@@ -343,7 +345,7 @@ impl App {
         let memo = std::fs::read(home.join("models.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let app = Arc::new(App {
             guard, notify, hotkey, hushed: AtomicBool::new(false), cfg: shared, host_seal: host.seal, desktop: host.desktop, panel, monitor, engine, light, strata, brains, cloud, me, library, found: Default::default(), scanning: AtomicBool::new(false), hub: Hub::default(),
-            jobs: Default::default(), ids: AtomicU64::new(1), memo: Mutex::new(memo), talk: Default::default(), talk_stop: AtomicBool::new(false), sound: Default::default(), muted: AtomicBool::new(false), fetching: AtomicBool::new(false), trying: AtomicBool::new(false),
+            jobs: Default::default(), ids: AtomicU64::new(1), memo: Mutex::new(memo), talk: Default::default(), talk_stop: AtomicBool::new(false), sound: Default::default(), missed: Mutex::new(None), muted: AtomicBool::new(false), fetching: AtomicBool::new(false), trying: AtomicBool::new(false),
             loading: Mutex::new(()), told: Default::default(), checks: Default::default(), hw: Default::default(), quiet: host.quiet, dir_hint: Default::default(), after_game: Default::default(), lesson: Default::default(), mics: Default::default(), lists: AtomicU64::new(0), look: (AtomicU64::new(0), Mutex::new(None)), page: Mutex::new("kira".into()), page_ask: Default::default(),
         });
         *cell.lock().unwrap() = Arc::downgrade(&app);
@@ -542,7 +544,8 @@ impl App {
         *speaker.on_english.lock().unwrap() = Arc::new(move |text: &str| {
             let a = a.upgrade()?;
             // Сам голос скачивается, когда разговор идёт по-английски или по-английски сказана целая фраза, а не ради названия в русской.
-            a.english_voice(a.me.english() || text.split_whitespace().count() >= 5)
+            let again = a.missed.lock().unwrap().is_none_or(|t| t.elapsed() > Duration::from_secs(1800));
+            a.english_voice(again && (a.me.english() || text.split_whitespace().count() >= 5))
         });
         *voice.0.lock().unwrap() = Some(speaker.clone());
         self.me.speak_in(self.me.english());
@@ -1656,10 +1659,11 @@ impl App {
         let home = c.speech_home();
         if !models::have(&home, &c.voice_en) {
             if fetch && !self.fetching.swap(true, Ordering::SeqCst) {
-                self.tell("Скачиваю английский голос, около 350 МБ. Пока отвечаю обычным.");
+                self.tell("Скачиваю английский голос, около 350 МБ. До тех пор английский текст звучит с русским акцентом.");
                 let a = self.clone();
                 spawn("voice", move || {
                     a.change_english(&c.voice_en, false);
+                    *a.missed.lock().unwrap() = (!models::have(&c.speech_home(), &c.voice_en)).then(Instant::now);
                     a.fetching.store(false, Ordering::SeqCst);
                 });
             }
@@ -1689,7 +1693,12 @@ impl App {
         let r = models::ensure(&c.speech_home(), voice, &tell).and_then(|root| Synth::new(&root, c.speed, voice));
         self.idle();
         match r {
-            Err(e) => self.tell(&format!("Английский голос не сменился. {e}")),
+            Err(e) if sample => self.tell(&format!("Английский голос не сменился. {e}")),
+            // Скачивался сам: ответ на экране не заменяем.
+            Err(e) => {
+                log::warn!("английский голос не скачался: {e}");
+                tell(&self.ui(&format!("Английский голос не сменился. {e}")));
+            }
             Ok(s) if self.cfg.read().unwrap().voice_en == voice => {
                 self.put_english(Arc::new(s));
                 if sample {

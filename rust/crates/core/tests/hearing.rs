@@ -180,7 +180,7 @@ fn owner_is_told_from_others() {
     // Кто, образцы, проверяемые фразы.
     let mut all: Vec<(&str, Vec<Vec<f32>>, Vec<Vec<f32>>)> = [("fangjun", 3, 2), ("leijun", 2, 3), ("liudehua", 2, 2)].into_iter().map(|(n, a, b)| (n, (1..=a).map(|i| wav(&dir.join(format!("{n}-sr-{i}.wav")))).collect(), (1..=b).map(|i| wav(&dir.join(format!("{n}-test-sr-{i}.wav")))).collect())).collect();
     let mut seed = 7;
-    // Только голоса из config::VOICES: на незнакомое имя синтезатор молча отвечает голосом f1, и «чужой» был бы тем же самым.
+    // Только голоса из config::SPARE: на незнакомое имя синтезатор молча отвечает голосом f1, и «чужой» был бы тем же самым.
     for voice in ["f1", "f3", "dmitri"] {
         assert!(kira_core::config::SPARE.iter().any(|x| x.0 == voice));
         let s = Synth::new(&k.root, 1.0, voice).unwrap();

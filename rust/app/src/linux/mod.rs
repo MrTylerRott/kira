@@ -402,9 +402,10 @@ impl Desktop for Desk {
     }
 
     fn volume(&self, op: &str, value: u32) -> Res<()> {
-        let now = || self.level().map_or(50, |l| l.0);
+        // Не знаем, сколько сейчас, — не угадываем: было 90, стало бы 40.
+        let now = || self.level().map(|l| l.0).ok_or("Не получилось узнать, какая сейчас громкость. Нужна программа wpctl или pactl.");
         let step = if value == 0 { 10 } else { value };
-        let to = match op { "set" => value.min(100), "up" => (now() + step).min(100), _ => now().saturating_sub(step) };
+        let to = match op { "set" => value.min(100), "up" => (now()? + step).min(100), "mute" => 0, _ => now()?.saturating_sub(step) };
         let (part, pct) = (format!("{:.2}", to as f64 / 100.0), format!("{to}%"));
         let wp = |a: &[&str]| run("wpctl", a).is_some();
         let pa = |a: &[&str]| run("pactl", a).is_some();
@@ -412,7 +413,7 @@ impl Desktop for Desk {
         const P: &str = "@DEFAULT_SINK@";
         let ok = match op {
             "mute" => wp(&["set-mute", W, "toggle"]) || pa(&["set-sink-mute", P, "toggle"]),
-            "set" => (wp(&["set-volume", W, &part]) && wp(&["set-mute", W, "0"])) || (pa(&["set-sink-volume", P, &pct]) && pa(&["set-sink-mute", P, "0"])),
+            "set" | "up" => (wp(&["set-volume", W, &part]) && wp(&["set-mute", W, "0"])) || (pa(&["set-sink-volume", P, &pct]) && pa(&["set-sink-mute", P, "0"])),
             _ => wp(&["set-volume", W, &part]) || pa(&["set-sink-volume", P, &pct]),
         };
         if ok { Ok(()) } else { Err("Не получилось изменить громкость: система не ответила. Нужна программа wpctl или pactl.".into()) }
@@ -874,6 +875,7 @@ pub fn check() -> i32 {
         out.extend(try_input(&d));
     }
     out.push(format!("громкость: {:?}, 30: {:?} -> {:?}", d.level(), d.volume("set", 30), d.level()));
+    out.push(format!("на 10 тише: {:?} -> {:?}", d.volume("down", 10), d.level()));
     out.push(format!("музыка: {:?}", d.media("next")));
     let mut c = sensors::Counters::new();
     let mut disks = vec![kira_core::monitor::Disk { name: "/".into(), ..Default::default() }];

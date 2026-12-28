@@ -540,13 +540,14 @@ impl Desktop for Desk {
     }
 
     fn volume(&self, op: &str, value: u32) -> Res<()> {
-        let now = || self.level().map_or(50, |l| l.0);
+        // Не знаем, сколько сейчас, — не угадываем: было 90, стало бы 40.
+        let now = || self.level().map(|l| l.0).ok_or("Не получилось узнать, какая сейчас громкость. Возможно, она меняется на самом устройстве.");
         let step = if value == 0 { 10 } else { value };
         match op {
             "set" => script(&[&format!("set volume output volume {value}"), "set volume output muted false"]),
             "mute" => script(&["set volume output muted (not (output muted of (get volume settings)))"]),
-            "up" => script(&[&format!("set volume output volume {}", (now() + step).min(100))]),
-            _ => script(&[&format!("set volume output volume {}", now().saturating_sub(step))]),
+            "up" => script(&[&format!("set volume output volume {}", (now()? + step).min(100)), "set volume output muted false"]),
+            _ => script(&[&format!("set volume output volume {}", now()?.saturating_sub(step))]),
         }.map(drop)
     }
     fn media(&self, op: &str) -> Res<()> {
@@ -888,6 +889,7 @@ fn try_input(d: &Arc<Desk>) -> Vec<String> {
     out.push(format!("снова: {:?}", d.place().map(|p| p.raw)));
     out.push(format!("снимок окна: {:?}", d.picture().map(|s| (s.width, s.height))));
     out.push(format!("громкость 30: {:?} -> {:?}", d.volume("set", 30), d.level()));
+    out.push(format!("на 10 тише: {:?} -> {:?}", d.volume("down", 10), d.level()));
     let s = d.screen();
     if let Some(e) = s.items.iter().find(|e| e.kind == "Edit") {
         out.push(format!("щелчок по полю: {:?}, курсор: {:?}", d.click(&s, e, false, false), (cursor(), (e.x, e.y))));
