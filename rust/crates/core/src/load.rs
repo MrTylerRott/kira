@@ -163,15 +163,18 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[ignore = "запускает программу от имени root, нужен sudo"]
     fn a_program_of_another_user_is_not_lost() {
-        let exe = std::env::current_exe().unwrap();
-        let mut c = std::process::Command::new("sudo").args(["-n", "env", "KIRA_BUSY=1"]).arg(exe).args(["--ignored", "--exact", "load::tests::busy"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        // Занимаем все ядра: на них видно и поверх обычной работы системы. Берём системный perl: копии проверок sudo не отдаёт пути к библиотекам.
+        let cores = std::thread::available_parallelism().unwrap().get();
+        let root = || std::process::Command::new("sudo").args(["-n", "/usr/bin/perl", "-e", "$t = time + 8; 1 while time < $t"]).spawn().unwrap();
+        let mut all_cores: Vec<_> = (0..cores).map(|_| root()).collect();
         std::thread::sleep(Duration::from_millis(1500));
         let all = measure();
-        assert!(c.wait().unwrap().success());
         println!("загрузка от root: {} {:?}", tell(&all), &all[..all.len().min(5)]);
-        let core = 100.0 / std::thread::available_parallelism().unwrap().get() as f64;
+        for c in &mut all_cores {
+            assert!(c.wait().unwrap().success());
+        }
         let part = all.iter().find(|p| p.0 == "macOS").map(|p| p.1).unwrap_or_default();
-        assert!(part > core * 0.3, "{part} из {core}: {:?}", &all[..all.len().min(5)]);
+        assert!(part > 50.0, "{part}: {:?}", &all[..all.len().min(5)]);
     }
     #[test]
     #[ignore = "занимает ядро для соседней проверки"]
