@@ -389,12 +389,14 @@ fn inner(s: &str) -> String {
 
 /// Программы с окном: PowerShell ждал бы, пока человек их закроет. Открываем и идём дальше.
 fn opened(script: &str) -> String {
+    const WINDOWS: [&str; 25] = ["notepad", "taskmgr", "msconfig", "control", "regedit", "calc", "mspaint", "explorer", "winver", "cleanmgr", "dxdiag", "charmap", "magnify", "osk", "snippingtool", "msinfo32", "resmon", "perfmon", "eventvwr", "wordpad", "mstsc", "optionalfeatures", "systempropertiesadvanced", "sndvol", "chrome"];
+    // Полное имя: рядом в PATH бывает файл «notepad» без расширения (его кладёт Git), и Windows спрашивает, чем его открыть.
+    let exe = |n: &str| if WINDOWS.contains(&n) { format!("{n}.exe") } else { n.to_string() };
     // «cmd /c start x» держит вывод, пока x открыт; Start-Process делает то же без ожидания.
     let start = made(r#"(?i)^\s*(?:cmd(?:\.exe)?\s+/c\s+)["']?start\s+(?:""\s+)?([\w.:\\-]+)["']?\s*$"#);
     if let Some(m) = kira_core::ru::caps(&start, script) {
-        return format!("Start-Process '{}'", &m[1]);
+        return format!("Start-Process '{}'", exe(&m[1].to_lowercase()));
     }
-    const WINDOWS: [&str; 25] = ["notepad", "taskmgr", "msconfig", "control", "regedit", "calc", "mspaint", "explorer", "winver", "cleanmgr", "dxdiag", "charmap", "magnify", "osk", "snippingtool", "msinfo32", "resmon", "perfmon", "eventvwr", "wordpad", "mstsc", "optionalfeatures", "systempropertiesadvanced", "sndvol", "chrome"];
     let word = script.trim().split_whitespace().next().unwrap_or("");
     let first = word.to_lowercase();
     let name = first.trim_end_matches(".exe");
@@ -402,6 +404,7 @@ fn opened(script: &str) -> String {
         return script.into();
     }
     let rest = inner(script.trim()[word.len()..].trim());
+    let first = exe(name);
     if rest.is_empty() { format!("Start-Process {first}") } else { format!("Start-Process {first} -ArgumentList '{rest}'") }
 }
 
@@ -470,7 +473,7 @@ pub fn check(d: &Desk) -> Vec<String> {
         }
         out.push(format!("администратор: {:?}", run(d, "[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'); \"два слова\"", true)));
         out.push(format!("администратор, ошибка: {:?}", run(d, "Get-Item C:\\нет-такого", true).map(|r| r.ok)));
-        for s in ["notepad", "Start-Process notepad", "cmd /c start notepad"] {
+        for s in ["notepad", "Start-Process notepad.exe", "cmd /c start notepad"] {
             let at = Instant::now();
             let r = run(d, s, false).map(|r| r.ok);
             out.push(format!("открыть окно «{s}»: {r:?}, ждали {:.1} с", at.elapsed().as_secs_f32()));
