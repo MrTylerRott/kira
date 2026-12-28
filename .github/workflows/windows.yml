@@ -97,7 +97,7 @@ jobs:
           reg add 'HKLM\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\VMICTimeProvider' //v Enabled //t REG_DWORD //d 0 //f; net stop w32time || true; net start w32time || true; w32tm //query //source || true
           (notepad.exe &) ; sleep 4; KIRA_CHECK_SWITCHES=1 KIRA_CHECK_INPUT=1 timeout 900 "$LOCALAPPDATA/Kira/Kira.exe" --check || echo "код $?"; cp "$H/check.txt" shots/ && cat "$H/check.txt"; taskkill //f //im notepad.exe || true; taskkill //f //im "$(basename "$B")" || true
           grep -q '^часы: Ok(Ran { ok: true' "$H/check.txt" || echo '::warning::часы не сверились'
-          grep -q '^часы, сервер молчит: Ok(Ran { ok: false' "$H/check.txt" || echo '::warning::молчащий сервер времени: нет ожидаемой неудачи, смотрите строку «часы, сервер молчит» и источник времени в ней'
+          grep -q '^часы, сервер молчит: Ok(Ran { ok: false' "$H/check.txt" || { echo '::error::молчащий сервер времени выдан за успех, смотрите строку «часы, сервер молчит»'; exit 1; }
           if [ "$ARCH" != x64 ]; then grep -qE '^речь: Ok\("(Кира|Kira), открой калькулятор' "$H/check.txt" && grep -q '^английская речь: Ok(".*planets' "$H/check.txt" && grep -q '^ключ: Ok((false, true))' "$H/check.txt"; fi
       - name: Программа запускается
         if: '!matrix.live'

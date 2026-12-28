@@ -129,13 +129,25 @@ else
 fi
 exit 1"#;
 
+/// Служба времени обычно спит, а сразу после запуска ей ещё нечего ответить, поэтому вторая попытка — с новым поиском сервера.
+/// Код возврата `w32tm /resync` равен 0, даже когда сервер промолчал. Правду говорит номер последней ошибки сверки в состоянии службы:
+/// последнее в нём число перед скобкой, «0 (…)» — время получено. Подписи переведены на язык Windows, поэтому ищем не их.
+const CLOCK_WINDOWS: &str = r#"Start-Service w32time
+foreach ($how in @(), @('/rediscover')) {
+  $said = w32tm /resync @how
+  if ($LASTEXITCODE -eq 0) {
+    $codes = [regex]::Matches((w32tm /query /status /verbose | Out-String), '(\d+)\s?[(\uFF08]')
+    if ($codes.Count -and $codes[$codes.Count - 1].Groups[1].Value -eq '0') { return }
+  }
+}
+throw "$said""#;
+
 /// Команда, которая сверяет часы. Удачна, только если новая сверка с источником времени состоялась.
 pub fn clock() -> &'static str {
     match os() {
         "macOS" => "/usr/bin/sntp -sS time.apple.com",
         "Linux" => CLOCK_LINUX,
-        // Служба времени обычно спит, а сразу после запуска ей ещё нечего ответить: пробуем до трёх раз, дальше — с новым поиском сервера.
-        _ => "Start-Service w32time; $said = w32tm /resync; foreach ($i in 1..2) { if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 2; $said = w32tm /resync /rediscover }; if ($LASTEXITCODE -ne 0) { throw \"$said\" }",
+        _ => CLOCK_WINDOWS,
     }
 }
 
