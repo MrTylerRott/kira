@@ -8,23 +8,35 @@ use crate::ru::{caps, is};
 use crate::rx;
 
 /// С чего команда может начинаться.
-const SOURCES: [&str; 43] = [
+const SOURCES: [&str; 48] = [
     "get-process", "get-service", "get-date", "get-psdrive", "get-volume", "get-disk", "get-partition", "get-physicaldisk", "get-storagereliabilitycounter", "get-netadapter", "get-netipaddress", "get-netipconfiguration",
     "get-netconnectionprofile", "get-netfirewallprofile", "get-nettcpconnection", "get-dnsclientserveraddress", "get-mpcomputerstatus", "get-computerinfo", "get-hotfix", "get-printer", "get-printjob", "get-appxpackage",
     "get-startapps", "get-package", "get-scheduledtask", "get-culture", "get-uiculture", "get-timezone", "get-uptime", "get-pnpdevice", "get-localuser", "get-ciminstance", "get-wmiobject", "get-counter", "get-childitem",
-    "get-item", "get-itemproperty", "get-winuserlanguagelist", "get-smbshare", "get-location", "test-path", "gci", "dir",
+    "get-item", "get-itemproperty", "get-winuserlanguagelist", "get-smbshare", "get-location", "test-path", "gci", "dir", "gps", "ps", "gsv", "gcim", "gwmi",
 ];
+/// У этих среди свойств есть чужие командные строки: свойства только по именам, без «*».
+const CLOSED: [&str; 8] = ["get-process", "gps", "ps", "get-ciminstance", "gcim", "get-wmiobject", "gwmi", "get-scheduledtask"];
 /// Что может стоять после «|».
 const FILTERS: [&str; 18] = ["select-object", "select", "sort-object", "sort", "where-object", "where", "?", "foreach-object", "%", "measure-object", "measure", "group-object", "format-table", "ft", "format-list", "fl", "out-string", "out-null"];
-/// Ключи — только целиком: сокращения вроде «-Comp» PowerShell понимает сам, а мы нет.
-const KEYS: [&str; 52] = [
+/// Ключи — только целиком: сокращения вроде «-Comp» PowerShell понимает сам, а мы нет. Привычные «-desc» и «-expand» названы.
+const KEYS: [&str; 54] = [
     "first", "last", "skip", "unique", "property", "expandproperty", "excludeproperty", "descending", "sum", "average", "maximum", "minimum", "line", "name", "displayname", "id", "path", "literalpath", "recurse", "file", "directory",
     "hidden", "force", "depth", "filter", "include", "exclude", "erroraction", "ea", "classname", "class", "namespace", "driveletter", "status", "state", "autosize", "wrap", "width", "addressfamily", "interfacealias", "physical",
-    "listen", "localport", "format", "uformat", "allusers", "printername", "psprovider", "filesystem", "presentonly", "process", "counter",
+    "listen", "localport", "format", "uformat", "allusers", "printername", "psprovider", "filesystem", "presentonly", "process", "counter", "desc", "expand",
 ];
 const COMPARE: [&str; 17] = ["eq", "ne", "gt", "lt", "ge", "le", "like", "notlike", "match", "notmatch", "contains", "notcontains", "in", "notin", "and", "or", "f"];
 
-struct Reader<'a>(&'a str);
+/// Остаток текста; было ли уже чтение из [`CLOSED`].
+struct Reader<'a>(&'a str, bool);
+
+/// Откуда слово: от этого зависит, что в нём можно.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    Source,
+    Counter,
+    Test,
+    Field,
+}
 
 impl Reader<'_> {
     fn gap(&mut self) {
@@ -49,7 +61,7 @@ impl Reader<'_> {
 
     fn script(&mut self) -> Option<()> {
         loop {
-            self.pipeline()?;
+            self.pipeline(0)?;
             self.gap();
             if self.0.is_empty() {
                 return Some(());
@@ -63,23 +75,34 @@ impl Reader<'_> {
             }
         }
     }
-    fn pipeline(&mut self) -> Option<()> {
+    fn pipeline(&mut self, deep: usize) -> Option<()> {
         if self.eat("(") {
-            self.pipeline()?;
-            if !self.eat(")") {
-                return None;
-            }
-            // Свойства результата: (Get-Process).Count, но не вызов.
-            while self.0.starts_with('.') {
-                if private(&self.take(rx!(r"^\.[A-Za-z]\w*(?![\w(])"))?) {
-                    return None;
-                }
+            self.inside(deep)?;
+            // Разность дат: (Get-Date) - (Get-CimInstance …).LastBootUpTime
+            while self.take(rx!(r"^[*/+-](?=\s*[(\d])")).is_some() {
+                if self.eat("(") { self.inside(deep)? } else { self.take(rx!(r"(?i)^\d+(?:\.\d+)?(?:[kmgtp]b)?(?![\w.])")).map(drop)? }
             }
         } else {
             self.command(&SOURCES)?;
         }
         while self.eat("|") {
             self.command(&FILTERS)?;
+        }
+        Some(())
+    }
+    /// Скобка уже открыта: команда, закрывающая скобка и свойства результата — (Get-Process).Count, но не вызов.
+    fn inside(&mut self, deep: usize) -> Option<()> {
+        if deep > 5 {
+            return None;
+        }
+        self.pipeline(deep + 1)?;
+        if !self.eat(")") {
+            return None;
+        }
+        while self.0.starts_with('.') {
+            if private(&self.take(rx!(r"^\.[A-Za-z]\w*(?![\w(])"))?) {
+                return None;
+            }
         }
         Some(())
     }
@@ -92,7 +115,14 @@ impl Reader<'_> {
         let blocks = ["select-object", "select", "sort-object", "sort", "where-object", "where", "?", "foreach-object", "%", "group-object", "measure-object", "measure", "format-table", "ft", "format-list", "fl"].contains(&name.as_str());
         let each = ["foreach-object", "%"].contains(&name.as_str());
         let test = ["where-object", "where", "?"].contains(&name.as_str());
-        let mut args = 0;
+        let place = match name.as_str() {
+            "get-counter" => Place::Counter,
+            n if SOURCES.contains(&n) => Place::Source,
+            _ if test => Place::Test,
+            _ => Place::Field,
+        };
+        self.1 |= CLOSED.contains(&name.as_str());
+        let (mut args, mut key) = (0, String::new());
         loop {
             self.gap();
             if self.0.is_empty() || self.0.starts_with(['|', ';', ')', '\r', '\n']) {
@@ -107,6 +137,12 @@ impl Reader<'_> {
                 if !(KEYS.contains(&k.as_str()) && !each || k == "process" && each || test && COMPARE.contains(&k.as_str())) {
                     return None;
                 }
+                key = k;
+                continue;
+            }
+            // Вид даты: 'HH:mm', dd.MM.yyyy
+            if key.ends_with("format") && self.take(rx!(r#"^(?:'[\w :.,/%+-]*'|"[\w :.,/%+-]*"|[\w:./%+][\w:./%+-]*)(?=[\s|;)]|$)"#)).is_some() {
+                key.clear();
                 continue;
             }
             loop {
@@ -117,7 +153,7 @@ impl Reader<'_> {
                 } else if each {
                     return None;
                 } else {
-                    self.word()?;
+                    self.word(place)?;
                 }
                 args += 1;
                 if !self.eat(",") {
@@ -136,7 +172,15 @@ impl Reader<'_> {
                 return None;
             }
             self.gap();
-            if self.0.starts_with('{') { self.block()? } else { self.take(rx!(r#"(?i)^(?:'[^'\r\n]*'|"[^"$`\r\n]*"|\$true|\$false|\d+)(?=[\s;}]|$)"#)).map(drop)? }
+            if self.0.starts_with('{') {
+                self.block()?;
+            } else {
+                // Строка здесь может быть именем свойства.
+                let v = self.take(rx!(r#"(?i)^(?:'[^'\r\n]*'|"[^"$`\r\n]*"|\$true|\$false|\d+)(?=[\s;}]|$)"#))?;
+                if private(&v) || v.contains(['*', '?', '[']) {
+                    return None;
+                }
+            }
             if self.eat("}") {
                 return Some(());
             }
@@ -188,13 +232,18 @@ impl Reader<'_> {
         }
     }
     /// Имя, число или путь.
-    fn word(&mut self) -> Option<()> {
+    fn word(&mut self, place: Place) -> Option<()> {
+        // '\Processor(_Total)\% Processor Time' — счётчик этого компьютера, а не путь.
+        if place == Place::Counter && self.take(rx!(r#"^(['\x22])\\[\w ()%/*.-]+\\[\w %/.-]+\1(?=[\s,|;)]|$)"#)).is_some() {
+            return Some(());
+        }
         let w = match self.take(rx!(r#"^(?:'[^'\r\n]*'|"[^"$`\r\n]*")(?=[\s,|;)]|$)"#)) {
             Some(q) => q[1..q.len() - 1].to_string(),
-            None => self.take(rx!(r"^[\wА-Яа-яЁё?*.:\\/+-]+(?=[\s,|;)]|$)"))?,
+            // «-Comp.evil» PowerShell разберёт как ключ и значение.
+            None => self.take(rx!(r"^(?:-\d+|[\wА-Яа-яЁё?*.:\\/+][\wА-Яа-яЁё?*.:\\/+-]*)(?=[\s,|;)]|$)"))?,
         };
         let low = w.to_lowercase();
-        if private(&low) || low.contains("..") {
+        if private(&low) || low.contains("..") || place == Place::Field && self.1 && low.contains(['*', '?', '[']) {
             return None;
         }
         // Из реестра — только автозапуск, вид окон и список программ.
@@ -210,19 +259,29 @@ impl Reader<'_> {
     }
 }
 
+/// Символы, которые PowerShell понимает так же, как мы. Типографские кавычки «‘ ’ “ ”» для него — настоящие кавычки,
+/// длинное тире — минус, поэтому перечислено разрешённое, а не опасное.
+fn plain(script: &str) -> bool {
+    script.chars().all(|c| matches!(c, ' '..='~' | '\t' | '\r' | '\n' | '«' | '»' | '№' | '°') || c.is_alphabetic())
+}
+
 /// Чужие командные строки и переменные окружения — место для паролей и ключей. Win32_Product не смотрит, а чинит установки.
 fn private(word: &str) -> bool {
-    is(rx!(r"(?i)commandline|environment|startinfo|arguments|win32_product$|keyprotector|recovery"), word)
+    is(rx!(r"(?i)commandline|environment|startinfo|arguments|win32_product$|keyprotector|recovery|^\W*(?:actions|members|\w*properties|ps(?:object|base|extended|adapted|standardmembers))\W*$"), word)
 }
 
 /// Целиком ли команда PowerShell — просмотр.
 pub fn windows(script: &str) -> bool {
+    if script.len() > 6000 || !plain(script) {
+        return false;
+    }
     // Обычные папки пишут через переменные: для разбора это просто путь.
     let plain = rx!(r"(?i)\$env:(?:userprofile|public|temp|tmp|systemdrive|windir|systemroot|programfiles|appdata|localappdata)(?![\w:])").replace_all(script.trim(), "C:").into_owned();
+    let plain = rx!(r"(?i)\(\[(?:system\.)?environment\]::getfolderpath\((['\x22])(?:desktop|desktopdirectory|personal|mydocuments|mypictures|mymusic|myvideos|userprofile)\1\)\)").replace_all(&plain, "C:");
     // «$env:TEMP» целиком стало «C:», а «"$env:TEMP\x"» — «"C:\x"». Больше доллару в строках взяться неоткуда.
-    let mut r = Reader(&plain);
-    // Все свойства разом — вместе с командными строками процессов.
-    let wide = is(rx!(r"(?i)win32_process(?!or)|get-process"), &plain) && is(rx!(r"(?i)(?:select(?:-object)?|fl|format-list|ft|format-table|-property)\s+['\x22]?\*"), &plain);
+    let mut r = Reader(&plain, false);
+    // Без списка свойств он покажет, что сам решит, — вместе с командными строками процессов.
+    let wide = is(rx!(r"(?i)win32_process(?!or)"), &plain) && is(rx!(r"(?i)(?<![\w-])(?:fl|format-list)\s*(?:$|[|;)\r\n])"), &plain);
     !wide && r.script().is_some()
 }
 
@@ -262,7 +321,12 @@ pub fn unix(script: &str) -> bool {
             "date" => is(rx!(r"^(?:\+\S+)?$"), &line),
             "pmset" => is(rx!(r"^-g(?: (?:batt|ps|therm|sched|custom|live|cap|assertions))?$"), &line),
             "networksetup" => is(rx!(r"^-(?:listallhardwareports|listallnetworkservices|getairportnetwork \w+|getairportpower \w+|getinfo [\w -]+|getdnsservers [\w -]+)$"), &line),
-            "nmcli" => ["", "general", "general status", "radio", "device", "device status", "dev", "dev status", "connection", "connection show", "con show", "device wifi", "device wifi list", "dev wifi", "dev wifi list"].contains(&line.as_str()),
+            "nmcli" => ["", "general", "general status", "radio", "radio wifi", "radio all", "device", "device status", "dev", "dev status", "connection", "connection show", "con show", "device wifi", "device wifi list", "dev wifi", "dev wifi list"].contains(&line.as_str()),
+            "top" => is(rx!(r"^(?:-l ?1(?: -n ?\d+)?(?: -o (?:cpu|mem|rsize))?|-b ?n ?1|-b -n ?1)$"), &line),
+            "pgrep" => is(rx!(r"^(?:-[ilx]+ )?[\w.]+$"), &line),
+            "cat" => is(rx!(r"^/proc/(?:meminfo|cpuinfo|loadavg|uptime|version)$"), &line),
+            "defaults" => line == "read -g AppleInterfaceStyle",
+            "mdfind" => is(rx!(r"^-name [\wА-Яа-яЁё.][\wА-Яа-яЁё. -]*$"), &line),
             "ip" => ["a", "addr", "address", "route", "r", "link"].contains(&line.as_str()),
             _ => false,
         }

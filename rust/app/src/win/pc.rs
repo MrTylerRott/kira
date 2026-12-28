@@ -3,7 +3,7 @@
 //! Ничего не обходим: брандмауэр меняет сама Windows после своего вопроса о правах, а антивирус — её страница
 //! «Безопасность Windows», где человек видит переключатель.
 
-use super::{exe, hwnd, open, text, windows, Desk, NO_WINDOW};
+use super::{exe, hwnd, open, pid, process, text, windows, Desk, NO_WINDOW};
 use kira_core::ru::{cut, is, made, norm};
 use kira_core::screen::{Desktop, Player, Res};
 use kira_core::system::Ran;
@@ -21,7 +21,7 @@ use windows::Win32::Devices::Display::{DestroyPhysicalMonitors, GetMonitorBright
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 use windows::Win32::System::Registry::*;
-use windows::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject};
+use windows::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, TerminateJobObject};
 use windows::Win32::System::Threading::{GetExitCodeProcess, TerminateProcess, WaitForSingleObject};
 use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -264,7 +264,7 @@ pub fn set(d: &Desk, what: &str, value: &str) -> Res<()> {
 fn shield(d: &Desk, on: bool) -> Res<()> {
     const HAND: &str = "Открыта страница «Безопасность Windows», но нажать переключатель я не могу. Переключите «Защита в режиме реального времени» сами.";
     open("windowsdefender://threatsettings").map_err(|_| "Страница «Безопасность Windows» не открылась.".to_string())?;
-    let end = Instant::now() + Duration::from_secs(12);
+    let end = Instant::now() + Duration::from_secs(20);
     while Instant::now() < end {
         std::thread::sleep(Duration::from_millis(400));
         let s = d.screen();
@@ -273,8 +273,17 @@ fn shield(d: &Desk, on: bool) -> Res<()> {
         if e.on == Some(on) {
             return Ok(());
         }
-        return d.click(&s, e, false, false).map_err(|_| HAND.to_string());
+        // Сначала сам переключатель: мыши может мешать другое окно. Пока Windows ждёт ответа человека, он не отвечает — это не отказ.
+        let pressed = d.uia.toggle(s.window, &e.name);
+        if pressed.is_ok() {
+            return Ok(());
+        }
+        return d.click(&s, e, false, false).map_err(|w| {
+            log::warn!("переключатель антивируса: {pressed:?}, мышь: {w}");
+            HAND.to_string()
+        });
     }
+    log::warn!("переключатель антивируса не найден");
     Err(HAND.into())
 }
 
@@ -335,9 +344,16 @@ fn shell(full: &str, seconds: u64, halted: impl Fn() -> bool) -> Res<(bool, Stri
     }
     let (out, err) = (read(c.stdout.take()), read(c.stderr.take()));
     let end = Instant::now() + Duration::from_secs(seconds);
+    let (mut look, mut shown) = (Instant::now() + Duration::from_secs(5), false);
     let ok = loop {
+        // Команда открыла окно и ждёт, пока его закроют: установщик, Блокнот. Дальше дело за человеком, окно не трогаем.
+        if Instant::now() > look {
+            look = Instant::now() + Duration::from_secs(2);
+            shown = group.as_ref().is_some_and(|g| windows().into_iter().any(|h| owned(h, g)));
+        }
         match c.try_wait() {
             Ok(Some(s)) => break s.success(),
+            _ if shown && !halted() => break true,
             _ if Instant::now() > end || halted() => {
                 if let Some(g) = &group {
                     let _ = unsafe { TerminateJobObject(g.0, 1) };
@@ -354,18 +370,37 @@ fn shell(full: &str, seconds: u64, halted: impl Fn() -> bool) -> Res<(bool, Stri
         let b = r.0.lock().unwrap();
         String::from_utf8_lossy(&b).into_owned()
     };
-    Ok((ok, text(out), text(err)))
+    let said = text(out);
+    Ok((ok, if shown { format!("{said}\nКоманда открыла окно и ещё выполняется: дальше нужно в самом окне.") } else { said }, text(err)))
+}
+
+/// Открыто ли окно программой из этой группы.
+fn owned(h: HWND, group: &super::Handle) -> bool {
+    let Some(p) = process(pid(h)) else { return false };
+    let mut yes = BOOL(0);
+    unsafe { IsProcessInJob(p.0, group.0, &mut yes) }.is_ok() && yes.as_bool()
+}
+
+/// Текст внутри одинарных кавычек PowerShell. Типографские одинарные он тоже считает кавычками.
+fn inner(s: &str) -> String {
+    s.chars().flat_map(|c| std::iter::repeat_n(c, if matches!(c, '\'' | '‘' | '’' | '‚' | '‛') { 2 } else { 1 })).collect()
 }
 
 /// Программы с окном: PowerShell ждал бы, пока человек их закроет. Открываем и идём дальше.
 fn opened(script: &str) -> String {
-    const WINDOWS: [&str; 26] = ["notepad", "taskmgr", "msconfig", "control", "regedit", "calc", "mspaint", "explorer", "winver", "cleanmgr", "dxdiag", "charmap", "magnify", "osk", "snippingtool", "msinfo32", "resmon", "perfmon", "eventvwr", "write", "wordpad", "mstsc", "optionalfeatures", "systempropertiesadvanced", "sndvol", "chrome"];
-    let first = script.trim().split_whitespace().next().unwrap_or("").to_lowercase();
+    // «cmd /c start x» держит вывод, пока x открыт; Start-Process делает то же без ожидания.
+    let start = made(r#"(?i)^\s*(?:cmd(?:\.exe)?\s+/c\s+)["']?start\s+(?:""\s+)?([\w.:\\-]+)["']?\s*$"#);
+    if let Some(m) = kira_core::ru::caps(&start, script) {
+        return format!("Start-Process '{}'", &m[1]);
+    }
+    const WINDOWS: [&str; 25] = ["notepad", "taskmgr", "msconfig", "control", "regedit", "calc", "mspaint", "explorer", "winver", "cleanmgr", "dxdiag", "charmap", "magnify", "osk", "snippingtool", "msinfo32", "resmon", "perfmon", "eventvwr", "wordpad", "mstsc", "optionalfeatures", "systempropertiesadvanced", "sndvol", "chrome"];
+    let word = script.trim().split_whitespace().next().unwrap_or("");
+    let first = word.to_lowercase();
     let name = first.trim_end_matches(".exe");
     if script.contains([';', '|', '&', '\n', '$', '(']) || !(WINDOWS.contains(&name) || first.ends_with(".msc") || first.ends_with(".cpl")) {
         return script.into();
     }
-    let rest = script.trim()[first.len()..].trim().replace('\'', "''");
+    let rest = inner(script.trim()[word.len()..].trim());
     if rest.is_empty() { format!("Start-Process {first}") } else { format!("Start-Process {first} -ArgumentList '{rest}'") }
 }
 
@@ -385,7 +420,7 @@ pub fn run(d: &Desk, script: &str, admin: bool) -> Res<Ran> {
 fn run_admin(d: &Desk, script: &str) -> Res<Ran> {
     let file = kira_core::config::data_dir().join(format!("run-{}.txt", std::process::id()));
     let _ = std::fs::remove_file(&file);
-    let to = file.to_string_lossy().replace('\'', "''");
+    let to = inner(&file.to_string_lossy());
     let full = format!("$ProgressPreference='SilentlyContinue'; $e=0; $LASTEXITCODE=0; try {{ $a=@(& {{ {script}\n}} 2>&1); $a | Out-String -Width 220 | Out-File -Encoding utf8 '{to}'; $n=@($a | Where-Object {{ $_ -isnot [Management.Automation.ErrorRecord] }}).Count; if ($LASTEXITCODE -or ($a.Count -gt 0 -and $n -eq 0)) {{ $e=1 }} }} catch {{ $_.Exception.Message | Out-File -Encoding utf8 '{to}'; $e=1 }}; exit $e");
     let r = elevated(d, "powershell.exe", &format!("-NoProfile -NonInteractive -WindowStyle Hidden -Command {}", quote(&full)), LONGEST);
     let out = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).trim_start_matches('\u{feff}').trim().to_string()).unwrap_or_default();

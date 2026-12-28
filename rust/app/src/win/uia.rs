@@ -8,6 +8,7 @@ use windows::Win32::Foundation::{HWND, VARIANT_FALSE};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::*;
 
+const SILENT: &str = "окно не отвечает";
 type Items = (Vec<Element>, Vec<String>);
 type Job = Box<dyn FnOnce(&IUIAutomation) + Send>;
 
@@ -51,12 +52,26 @@ impl Uia {
             (Ok(()), Ok(r)) => r.map_err(|e| e.to_string()),
             _ => {
                 *self.0.lock().unwrap() = worker(); // поток застрял в зависшей программе: заводим новый
-                Err("окно не отвечает".into())
+                Err(SILENT.into())
             }
         }
     }
     pub fn read(&self, window: isize, browser: bool) -> Result<Items, String> {
         self.ask(Duration::from_secs(8), move |a| unsafe { read(a, window, browser) })
+    }
+    /// Щёлкнуть переключатель по имени, без мыши. Не ответил вовремя — значит, Windows спрашивает человека.
+    pub fn toggle(&self, window: isize, name: &str) -> Result<(), String> {
+        let name = name.to_string();
+        let r = self.ask(Duration::from_secs(3), move |a| unsafe {
+            let named = a.CreatePropertyCondition(UIA_NamePropertyId, &windows::core::VARIANT::from(name.as_str()))?;
+            let can = a.CreatePropertyCondition(UIA_IsTogglePatternAvailablePropertyId, &windows::core::VARIANT::from(true))?;
+            let e = a.ElementFromHandle(HWND(window as *mut _))?.FindFirst(TreeScope_Subtree, &a.CreateAndCondition(&named, &can)?)?;
+            e.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)?.Toggle()
+        });
+        match r {
+            Err(e) if e != SILENT => Err(e),
+            _ => Ok(()),
+        }
     }
     /// Выделенный текст поля в фокусе и можно ли его заменить. None — программа об этом не сообщает.
     pub fn selected(&self) -> Result<(String, Option<bool>), String> {

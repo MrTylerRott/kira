@@ -1482,3 +1482,18 @@ fn a_mistake_is_kept_with_what_was_meant() {
     assert_eq!((m.len(), m[0].turn.said.as_str(), m[0].meant.as_str()), (1, "громкость 0", "громкость 40"));
     assert!(m[0].turn.did[0].starts_with("volume"), "{:?}", m[0].turn.did);
 }
+
+#[test]
+fn looking_is_not_doing() {
+    // Нашла папку и сказала «переименована»: сначала возвращаем, потом она делает.
+    let look = "run \"Найти папку\" Get-ChildItem C:\\Docs";
+    let lie = "done \"Папка переименована.\"";
+    let x = helper(&[look, lie, lie], false);
+    x.a.command("переименуй папку Отчёты в Архив");
+    assert!(wait(|| x.asked() || !x.view.answers.lock().unwrap().is_empty()));
+    if x.asked() {
+        agree(&x, true);
+    }
+    assert!(x.last().starts_with("Не получилось: до дела не дошло"), "{}", x.last());
+    assert!(x.srv.body(2).contains("ты ничего не изменил"));
+}

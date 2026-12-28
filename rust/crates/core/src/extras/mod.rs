@@ -105,7 +105,8 @@ enum Wish {
     OwnAsk(own::Ask),
     Undo,
     Memory(memory::Ask),
-    Remind(remind::Ask),
+    /// просьба и миг, от которого она посчитана: иначе «на 10 минут» на медленном компьютере выйдет 9
+    Remind(remind::Ask, chrono::NaiveDateTime),
     Dictate,
     Select(select::Ask),
     Docs(String),
@@ -121,7 +122,7 @@ impl Wish {
             Wish::Own(_) | Wish::OwnAsk(_) => "commands",
             Wish::Undo => "undo",
             Wish::Memory(_) => "memory",
-            Wish::Remind(_) => "reminders",
+            Wish::Remind(..) => "reminders",
             Wish::Dictate => "dictation",
             Wish::Select(_) => "selection",
             Wish::Docs(_) | Wish::OpenDoc => "files",
@@ -203,8 +204,9 @@ impl Extras {
         if dictate::starts(text) {
             return Some(Wish::Dictate);
         }
-        if let Some(a) = remind::parse(text, moment()) {
-            return Some(Wish::Remind(a));
+        let now = moment();
+        if let Some(a) = remind::parse(text, now) {
+            return Some(Wish::Remind(a, now));
         }
         if crate::ru::is(crate::rx!(r"^(?:узнавай|запомни|узнай) (?:только )?мой голос$|^(?:слушай|слушайся) только меня$"), &norm(text)) {
             return Some(Wish::Owner);
@@ -273,7 +275,7 @@ impl Assistant {
     /// Предложить включить. Отказ запоминается: второй раз голосом не спрашиваем.
     fn offer(&self, id: &str, w: &Wish) -> bool {
         // «Напомни» без времени или «забудь …» — не повод предлагать.
-        if matches!(w, Wish::Memory(memory::Ask::Forget(_) | memory::Ask::Clear) | Wish::OwnAsk(own::Ask::Drop(_)) | Wish::Remind(remind::Ask::Cancel(_) | remind::Ask::Snooze(_) | remind::Ask::Left) | Wish::OpenDoc | Wish::Game(false)) {
+        if matches!(w, Wish::Memory(memory::Ask::Forget(_) | memory::Ask::Clear) | Wish::OwnAsk(own::Ask::Drop(_)) | Wish::Remind(remind::Ask::Cancel(_) | remind::Ask::Snooze(_) | remind::Ask::Left, _) | Wish::OpenDoc | Wish::Game(false)) {
             return false;
         }
         if self.cfg.read().unwrap().declined.iter().any(|d| d == id) {
@@ -298,7 +300,7 @@ impl Assistant {
             Wish::OwnAsk(a) => self.own_ask(a),
             Wish::Undo => return done(x.journal.undo(&self.os).unwrap_or_else(|| "Возвращать нечего.".into())),
             Wish::Memory(a) => self.memory_ask(a),
-            Wish::Remind(a) => self.remind_ask(a),
+            Wish::Remind(a, asked) => self.remind_ask(a, asked),
             Wish::Dictate => {
                 x.dictation.set(true);
                 x.changed();
@@ -486,7 +488,7 @@ impl Assistant {
 
     // -- напоминания -----------------------------------------------------------------------------
 
-    fn remind_ask(self: &Arc<Self>, a: remind::Ask) -> Result<String, String> {
+    fn remind_ask(self: &Arc<Self>, a: remind::Ask, asked: chrono::NaiveDateTime) -> Result<String, String> {
         let r = &self.extras.reminders;
         let now = moment();
         let said = match a {
@@ -502,7 +504,7 @@ impl Assistant {
                 })));
                 let tail = if n.text.is_empty() { String::new() } else { format!(": {}", n.text) };
                 let time = format!("в {}:{:02}", chrono::Timelike::hour(&n.at), chrono::Timelike::minute(&n.at));
-                let gap = (n.at - now).num_seconds();
+                let gap = (n.at - asked).num_seconds();
                 match n.every {
                     "day" => format!("Буду напоминать каждый день {time}{tail}."),
                     "workday" => format!("Буду напоминать по будням {time}{tail}."),
