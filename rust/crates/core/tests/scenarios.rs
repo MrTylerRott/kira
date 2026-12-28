@@ -1497,3 +1497,13 @@ fn looking_is_not_doing() {
     assert!(x.last().starts_with("Ничего не менялось, был только просмотр"), "{}", x.last());
     assert!(x.srv.body(2).contains("ты ничего не изменил"));
 }
+
+#[test]
+fn rambling_is_not_a_command() {
+    // Рассуждения после значения не должны выключить Wi-Fi: модель пишет команду ещё раз.
+    let x = helper(&["set wifi off | on only specified firewall? Command template set wifi on | off", "done \"Уточните, что выключить.\""], false);
+    x.a.command("отключи фаервол и поставь таймер на пять минут");
+    assert!(wait(|| !x.view.answers.lock().unwrap().is_empty()));
+    assert!(x.srv.body(1).contains("не разобран"));
+    assert!(x.last().starts_with("Уточните"), "{}", x.last());
+}

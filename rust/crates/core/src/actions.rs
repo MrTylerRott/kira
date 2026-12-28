@@ -230,6 +230,8 @@ pub fn parse_line(line: &str) -> Option<Action> {
             let all = strings(rest);
             Act::Play { what: all.first().cloned().unwrap_or(text), app: all.get(1).cloned().unwrap_or_default() }
         }
+        // Без названия — «включи что-нибудь»: продолжить то, что стояло.
+        "play" => Act::Media { op: "play", app: strings(rest).into_iter().next().unwrap_or_default() },
         "close" if some => Act::Close { name: bare(&text).to_string(), loose: false },
         "set" => {
             let (what, value) = crate::system::parse_set(rest)?;
@@ -333,7 +335,7 @@ mod tests {
         let run = |about: &str, script: &str, admin| Some(Act::Run { about: about.into(), script: script.into(), admin });
         for (line, want) in [
             ("music pause", music("pause", "")), ("music pause \"Spotify\"", music("pause", "Spotify")), ("music next", music("next", "")), ("press media_play_pause", music("toggle", "")), ("press MediaNextTrack", music("next", "")), ("music dance", None),
-            ("play \"Кино Группа крови\" \"Spotify\"", Some(Act::Play { what: "Кино Группа крови".into(), app: "Spotify".into() })), ("play \"Yesterday\"", Some(Act::Play { what: "Yesterday".into(), app: String::new() })),
+            ("play \"Кино Группа крови\" \"Spotify\"", Some(Act::Play { what: "Кино Группа крови".into(), app: "Spotify".into() })), ("play \"\"", Some(Act::Media { op: "play", app: String::new() })), ("play \"\" \"Spotify\"", Some(Act::Media { op: "play", app: "Spotify".into() })), ("play \"Yesterday\"", Some(Act::Play { what: "Yesterday".into(), app: String::new() })),
             ("close \"Telegram\"", Some(Act::Close { name: "Telegram".into(), loose: false })), ("set firewall off", Some(Act::Set { what: "firewall", value: "off".into() })), ("set lamp off", None), ("brightness 0", Some(Act::Set { what: "brightness", value: "0".into() })), ("wifi off", Some(Act::Set { what: "wifi", value: "off".into() })), ("run \"Дата\" команда Get-Date", run("Дата", "Get-Date", false)),
             ("run \"Свободное место\" Get-PSDrive C | Select-Object @{n='a b';e={$_.Free}}", run("Свободное место", "Get-PSDrive C | Select-Object @{n='a b';e={$_.Free}}", false)),
             ("run admin \"Остановить печать\" Stop-Service \"Spooler\"", run("Остановить печать", "Stop-Service \"Spooler\"", true)), ("run 'Какая дата' Get-Date", run("Какая дата", "Get-Date", false)), ("run Узнать дату: Get-Date", run("Узнать дату", "Get-Date", false)), ("run Get-Date", run("", "Get-Date", false)), ("run \"Get-Date\"", run("", "Get-Date", false)), ("run", None),

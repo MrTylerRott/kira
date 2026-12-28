@@ -45,6 +45,10 @@ pub fn parse_set(rest: &str) -> Option<(&'static str, String)> {
         "brightness" => "brightness",
         _ => return None,
     };
+    // Хвост после значения — рассуждения модели, а не команда: «wifi off | on only specified…».
+    if value.iter().skip(1).any(|w| !["percent", "now", "please"].contains(w)) {
+        return None;
+    }
     let value = value.first().copied().unwrap_or("?");
     let dark = name.starts_with("dark");
     let value = match (what, value) {
@@ -225,12 +229,12 @@ mod tests {
     #[test]
     fn switches_as_the_model_writes_them() {
         for (said, want) in [
-            ("wifi off", ("wifi", "off")), ("wi-fi on", ("wifi", "on")), ("theme dark", ("theme", "dark")), ("dark mode on", ("theme", "dark")), ("brightness 60", ("brightness", "60")), ("brightness to 60%", ("brightness", "60")),
+            ("wifi off", ("wifi", "off")), ("wi-fi on", ("wifi", "on")), ("theme dark", ("theme", "dark")), ("dark mode on", ("theme", "dark")), ("brightness 60", ("brightness", "60")), ("brightness to 60%", ("brightness", "60")), ("brightness 60 percent", ("brightness", "60")),
             ("brightness +10", ("brightness", "+10")), ("brightness -10", ("brightness", "-10")), ("firewall ?", ("firewall", "?")), ("antivirus", ("antivirus", "?")), ("\"antivirus\" \"off\"", ("antivirus", "off")), ("airplane mode on", ("airplane", "on")),
         ] {
             assert_eq!(parse_set(said), Some((want.0, want.1.to_string())), "{said}");
         }
-        for bad in ["", "lamp on", "wifi maybe", "theme purple", "brightness 300"] {
+        for bad in ["", "lamp on", "wifi maybe", "theme purple", "brightness 300", "wifi off | on only specified firewall? Command template", "wifi on | off | ?", "firewall off 300"] {
             assert_eq!(parse_set(bad), None, "{bad}");
         }
         assert_eq!((brightness("+10", Some(95)), brightness("-30", Some(20)), brightness("40", None), brightness("+5", None)), (Some(100), Some(0), Some(40), None));
