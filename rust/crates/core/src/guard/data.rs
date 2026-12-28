@@ -50,7 +50,7 @@ pub const ALL: [(Tag, &str, &str, Can); 24] = [
     (Tag::Instructions, "instructions", "Ваши указания: имя помощника и язык", Can::Needed),
     (Tag::Memory, "memory", "Память о вас", Can::Needed),
     (Tag::Window, "window", "Текст открытого окна", Can::Needed),
-    (Tag::Programs, "programs", "Названия открытых окон и программ", Can::Needed),
+    (Tag::Programs, "programs", "Названия открытых окон, программ и играющей песни", Can::Needed),
     (Tag::Tabs, "tabs", "Заголовки вкладок браузера, видимые в окне", Can::Needed),
     (Tag::Results, "results", "Что уже сделано и чем закончилось", Can::Needed),
     (Tag::Selection, "selection", "Выделенный текст", Can::Needed),

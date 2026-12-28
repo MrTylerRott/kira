@@ -30,6 +30,7 @@ windows = { version = "0.58", features = [
   "Win32_System_Com", "Win32_System_JobObjects", "Win32_System_Performance", "Win32_System_Power", "Win32_System_Shutdown", "Win32_System_Threading",
   "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
   "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_ProcessStatus", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_LibraryLoader", "Win32_System_SystemInformation",
+  "Media_Control", "Devices_Radios", "Foundation", "Foundation_Collections", "Win32_Devices_Display", "Win32_System_Registry",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -46,6 +47,7 @@ macmon = { version = "0.12", default-features = false }
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 # Значок у часов напрямую по D-Bus: без libappindicator программа с ней упала бы, а щелчок по значку не приходил бы.
 tauri = { version = "2", features = ["macos-private-api", "linux-ksni"] }
 zbus = "5"

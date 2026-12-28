@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Проверка музыки</title><p>Тихий звук для проверки паузы: браузер сообщает о нём системе, как о настоящей песне.</p>
+<script>
+// Полминуты тихого тона по кругу: короче пяти секунд браузер песней не считает.
+const n = 8000 * 30, b = new DataView(new ArrayBuffer(44 + n)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+t(0, 'RIFF'); b.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true);
+for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + 20 * Math.sin(i / 5));
+const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true;
+navigator.mediaSession.metadata = new MediaMetadata({ title: 'Группа крови', artist: 'Кино' });
+a.play();
+</script>

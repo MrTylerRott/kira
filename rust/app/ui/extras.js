@@ -59,7 +59,7 @@ const PANEL = {
   selection: () => html`<p class="xs muted">В редактируемом поле новый текст встаёт на место выделенного, на веб-странице попадает в буфер обмена. Ответ на письмо всегда попадает в буфер: само письмо останется целым.</p>`,
 };
 
-/** Десять возможностей: каждая выключена, пока её не включат. */
+/** Возможности: каждая выключена, пока её не включат. */
 export function Extras({ s, go, run }) {
   const [x, set] = usePoll('extras', 1000), [open, setOpen] = useState(null);
   useEffect(() => { if (!s.cfg.toured) call('set', { key: 'toured', value: true }).catch(() => {}); }, []);
@@ -72,7 +72,18 @@ export function Extras({ s, go, run }) {
   return html`<div class="wrap" style="max-width:760px"><p class="muted">Включите то, что пригодится. ${n ? `Сейчас включено ${n} из ${x.list.length}.` : 'Пока всё выключено.'} Если попросить Киру о том, что выключено, она предложит включить.</p>
     <div class="list">${list.map(i => { const on = open === i.id, P = PANEL[i.id], toggle = () => setOpen(on ? null : i.id); return html`<section class="m x" key=${i.id} aria-label=${i.title}>
       <div class="top"><span class=${'ico' + (i.on ? ' on' : '')}><${I} n=${i.icon}/></span><button class="link" aria-expanded=${on} onClick=${toggle}><b>${i.title}</b><span class="sm muted">${i.about}</span></button><${Sw} on=${i.on} label=${i.title} onChange=${v => turn(i, v)}/></div>
-      ${on && html`<div class="more"><div class="says">${i.say.map(t => html`<span key=${t}>«${t}»</span>`)}</div>${i.on ? html`<${P} x=${x} run=${act} go=${go}/>` : i.needs && html`<p class="sm muted">${i.needs}</p>`}</div>`}</section>`; })}</div></div>`;
+      ${on && html`<div class="more"><div class="says">${i.say.map(t => html`<span key=${t}>«${t}»</span>`)}</div>${i.on ? html`<${P} x=${x} run=${act} go=${go}/>` : i.needs && html`<p class="sm muted">${i.needs}</p>`}</div>`}</section>`; })}</div><${Misses} x=${x} run=${act}/></div>`;
+}
+
+/** Просьбы, про которые сказали «сделала не то». Лежат только здесь; отправить их может лишь сам человек. */
+function Misses({ x, run }) {
+  const [text, setText] = useState(null), [note, setNote] = useState('');
+  if (!x.misses) return null;
+  const show = async () => setText(text === null ? (await run('misses'))?.text ?? null : null);
+  const copy = async () => { const t = (await run('misses'))?.text; try { await navigator.clipboard.writeText(t); setNote('Скопировано.'); } catch { setText(t); setNote('Скопировать не вышло: выделите текст сами.'); } };
+  return html`<section class="card"><b>Неудачные просьбы: ${num(x.misses)}</b><p class="sm muted">Вы отметили их словами «ты сделала не то» или кнопкой под ответом. Записи хранятся только на этом компьютере. Их можно скопировать и прислать разработчику.</p>
+    <div class="row"><button class="btn" aria-expanded=${text !== null} onClick=${show}>${text === null ? 'Показать' : 'Скрыть'}</button><button class="btn" onClick=${copy}>Скопировать</button><button class="btn" onClick=${async () => { await run('misses_clear'); setText(null); }}>Удалить все</button>${note && html`<span class="sm muted" role="status">${note}</span>`}</div>
+    ${text !== null && html`<pre class="misses" data-raw>${text}</pre>`}</section>`;
 }
 
 /** Ударения, которые поправил человек. */

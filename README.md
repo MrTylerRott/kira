@@ -26,7 +26,11 @@
 
 ## What Kira can do
 
-**Control the computer.** Open and close programs, sites, folders and files. Press buttons, choose menu items, type text and use keyboard shortcuts in the window in front of you. Change volume, control music, take screenshots, set timers. Quick commands work without any model.
+**Control the computer.** Open and close programs, sites, folders and files. Press buttons, choose menu items, type text and use keyboard shortcuts in the window in front of you. Change volume, take screenshots, set timers. Quick commands work without any model.
+
+**Control music in any program.** “Turn off the music” pauses what is playing, whichever window is in front. “Play Yesterday on Spotify” finds that song and checks that it really started.
+
+**Change settings and answer questions about the computer.** “Turn off the firewall”, “how much disk space is left?”, “empty the recycle bin”, “which programs load the processor?” You allow computer control once. Before anything risky Kira warns you and shows the exact command; your system then asks for administrator rights itself, and Kira cannot answer for you.
 
 **Do tasks in several steps.** “Open the browser, find the weather for tomorrow and tell me if I need an umbrella.” Kira looks at the window, decides on the next step and tells you the result. Sending a message, deleting and paying always need your confirmation.
 
@@ -45,6 +49,7 @@
 | Ability | What it does |
 |---|---|
 | AI Connection Guard | Stops requests to AI services when the VPN drops or the country or network is not one you allowed |
+| Computer control | Changes settings, manages programs and services, runs system commands when you ask |
 | Your own commands | One phrase opens programs, folders and sites and runs any commands in order |
 | Reminders and alarms | For any day and hour, with repeats. They survive a restart |
 | Memory about you | Remembers what you asked her to remember |
@@ -208,8 +213,9 @@ It controls Kira and the programs she starts. It is not a VPN or a system firewa
 
 - Speech is recognised and spoken on your computer. Sound is not recorded and is not sent anywhere.
 - With a model on your computer, your requests stay there.
-- With a cloud model, that company receives your requests and, when needed, the text of the open window, or a picture of it if **Sight** is on. Kira warns you before it is switched on.
+- With a cloud model, that company receives your requests and, when needed, the text of the open window, the names of open programs, the song that is playing, the result of a system command, or a picture of the window if **Sight** is on. Kira warns you before it is switched on.
 - Keys and the ChatGPT sign-in are kept in the protected storage of your system. The Claude plan sign-in is kept by the Claude Code program itself.
+- “That's wrong” saves your request and what Kira did in a file on your computer. She never sends it; you can view, copy or delete it in **Features**.
 - There is no telemetry, analytics or advertising. Kira herself goes online for models, updates, and the network check if you turned the guard on.
 
 ## Updates
@@ -290,7 +296,11 @@ Kira is free. If she is useful to you, you can support her development. Send onl
 
 ## Что умеет Кира
 
-**Управлять компьютером.** Открывает и закрывает программы, сайты, папки и файлы. Нажимает кнопки, выбирает пункты меню, печатает и пользуется сочетаниями клавиш в том окне, которое перед вами. Меняет громкость, управляет музыкой, делает снимки экрана, ставит таймер. Быстрые команды работают без всякой модели.
+**Управлять компьютером.** Открывает и закрывает программы, сайты, папки и файлы. Нажимает кнопки, выбирает пункты меню, печатает и пользуется сочетаниями клавиш в том окне, которое перед вами. Меняет громкость, делает снимки экрана, ставит таймер. Быстрые команды работают без всякой модели.
+
+**Управлять музыкой в любой программе.** «Выключи музыку» ставит на паузу то, что играет, какое бы окно ни было впереди. «Включи Yesterday в Spotify» находит именно эту песню и проверяет, что она заиграла.
+
+**Менять настройки и рассказывать о компьютере.** «Выключи брандмауэр», «сколько места на диске?», «очисти корзину», «какие программы грузят процессор?». Управление компьютером вы разрешаете один раз. Перед рискованным Кира предупреждает и показывает саму команду, а права администратора система спрашивает у вас сама: ответить за вас Кира не может.
 
 **Выполнять дела в несколько шагов.** «Открой браузер, найди погоду на завтра и скажи, брать ли зонт». Кира смотрит в окно, решает, что делать дальше, и говорит результат. Отправить сообщение, удалить или оплатить она может только после вашего подтверждения.
 
@@ -309,6 +319,7 @@ Kira is free. If she is useful to you, you can support her development. Send onl
 | Возможность | Что делает |
 |---|---|
 | Защита подключений (AI Connection Guard) | Останавливает запросы к нейросетям, если отключился VPN либо страна или сеть не из разрешённых вами |
+| Управление компьютером | Меняет настройки, управляет программами и службами, выполняет системные команды по вашей просьбе |
 | Свои команды | Одна фраза открывает программы, папки и сайты и выполняет любые команды по порядку |
 | Напоминания и будильники | На любой день и час, с повторением. Не пропадают после перезапуска |
 | Память о вас | Помнит то, что вы попросили запомнить |
@@ -472,7 +483,8 @@ Wayland никому не даёт управлять чужими окнами,
 
 - Речь распознаётся и звучит на вашем компьютере. Звук не записывается и никуда не уходит.
 - Если модель работает на компьютере, просьбы остаются на нём.
-- Если модель в интернете, её владелец получает ваши просьбы и, когда нужно, текст открытого окна, а при включённом **Зрении** и его снимок. Кира предупредит об этом до включения.
+- Если модель в интернете, её владелец получает ваши просьбы и, когда нужно, текст открытого окна, названия открытых программ и играющей песни, вывод системной команды, а при включённом **Зрении** и снимок окна. Кира предупредит об этом до включения.
+- «Ты сделала не то» сохраняет вашу просьбу и действия Киры в файл на вашем компьютере. Сама она его никуда не отправляет; посмотреть, скопировать и удалить записи можно в разделе **Возможности**.
 - Ключи и вход в ChatGPT хранятся в защищённом хранилище системы. Вход в Claude по подписке хранит сама программа Claude Code.
 - Телеметрии, аналитики и рекламы нет. Сама Кира выходит в интернет за моделями и обновлениями, а если включена защита, то и для проверки сети.
 

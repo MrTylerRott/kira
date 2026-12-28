@@ -142,9 +142,17 @@ static FIXED: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
     [
         (r"(?:make it |turn it )?louder|turn (?:it|(?:the )?(?:volume|sound|music)) up|turn up (?:the )?(?:volume|sound|music)|volume up|(?:increase|raise) (?:the )?volume", "громче"),
         (r"(?:make it |turn it )?quieter|turn (?:it|(?:the )?(?:volume|sound|music)) down|turn down (?:the )?(?:volume|sound|music)|volume down|(?:decrease|lower) (?:the )?volume", "тише"),
-        (r"(?:un)?mute(?: (?:the )?(?:sound|volume|computer))?|turn (?:off|on) (?:the )?sound|turn (?:the )?sound (?:off|on)", "выключи звук"),
-        (r"pause(?: it| (?:the )?(?:music|video|song))?|play(?: (?:the )?(?:music|video))?|resume(?: (?:the )?(?:music|video))?|stop (?:the )?(?:music|video)|continue (?:the )?(?:music|video)", "пауза"),
-        (r"(?:play )?(?:the )?next (?:track|song)|skip (?:this |the )?(?:track|song)", "следующий трек"),
+        (r"mute(?: (?:the )?(?:sound|volume|computer))?|turn off (?:the )?sound|turn (?:the )?sound off", "выключи звук"),
+        (r"unmute(?: (?:the )?(?:sound|volume|computer))?|turn on (?:the )?sound|turn (?:the )?sound (?:back )?on", "включи звук"),
+        (r"pause(?: it)?|(?:pause|stop|turn off) (?:the |this )?(?:music|video|song|track|playback)|turn (?:the )?music off", "поставь на паузу"),
+        (r"play|(?:play|resume|continue|unpause|turn on) (?:the |my |some )?(?:music|video|song|track|playback)|resume|keep playing", "продолжи музыку"),
+        (r"what(?:'s| is) (?:playing|this song|this track)(?: (?:right )?now)?|what song is (?:this|playing)|(?:name|which) (?:of )?(?:this |that )?song(?: is this)?", "что играет"),
+        (r"(?:turn on |switch to |enable )?dark (?:mode|theme)", "включи темную тему"),
+        (r"(?:turn on |switch to |enable )?light (?:mode|theme)", "включи светлую тему"),
+        (r"(?:make (?:the )?screen |make it )?brighter|(?:increase|raise) (?:the )?(?:screen )?brightness", "сделай ярче"),
+        (r"(?:make (?:the )?screen |make it )?(?:darker|dimmer)|dim (?:the )?screen|(?:decrease|lower|reduce) (?:the )?(?:screen )?brightness", "сделай темнее"),
+        (r"that(?:'s| is| was) (?:wrong|not (?:it|right|what i (?:asked|wanted)(?: for)?))|(?:you did|that(?:'s| is)) the wrong thing|wrong", "ты сделала не то"),
+        (r"(?:play |go to )?(?:the )?next (?:track|song)|skip (?:this |the )?(?:track|song)", "следующий трек"),
         (r"(?:play )?(?:the )?previous (?:track|song)", "предыдущий трек"),
         (r"minimize(?: (?:this|the|current) window| it| this)?", "сверни окно"),
         (r"minimize (?:all|everything|all (?:the )?windows)|show (?:the |my )?desktop|go to (?:the |my )?desktop", "покажи рабочий стол"),
@@ -276,6 +284,40 @@ pub fn to_ru(text: &str) -> Option<String> {
     }
     if let Some(m) = c(rx!(&format!(r"^(?:set |turn |put |change )?{WHOSE}(?: to| at)? ({N})(?: percent)?$"))) {
         return Some(format!("громкость {}", number(&m[1])?));
+    }
+    // -- музыка в названной программе и переключатели компьютера
+    if let Some(m) = c(rx!(r"^(pause|stop|turn off|play|resume|continue|next|skip|previous) ?(?:(?:the |this |my )?(?:music|song|track|video|playback) ?)?(?:in |on )?(spotify|youtube|chrome|(?:the |my )?browser|apple music|vlc)$")) {
+        let app = if m[2].ends_with("browser") { "браузере" } else { &m[2] };
+        return Some(match &m[1] { "pause" | "stop" | "turn off" => format!("поставь музыку на паузу в {app}"), "next" | "skip" => format!("следующий трек в {app}"), "previous" => format!("предыдущий трек в {app}"), _ => format!("продолжи музыку в {app}") });
+    }
+    let switch = |w: &str| match w.trim_start_matches("the ").trim_start_matches("my ").trim_start_matches("windows ") {
+        "wifi" | "wi-fi" | "wireless" => Some("вайфай"),
+        "bluetooth" => Some("блютуз"),
+        "airplane mode" | "flight mode" => Some("режим полета"),
+        "firewall" => Some("брандмауэр"),
+        "antivirus" | "antivirus protection" | "virus protection" | "defender" | "real-time protection" => Some("антивирус"),
+        _ => None,
+    };
+    if let Some(m) = c(rx!(r"^(turn on|enable|switch on|activate|turn off|disable|switch off|deactivate) (.+)$")) {
+        if let Some(w) = switch(&m[2]) {
+            return Some(format!("{} {w}", if ["turn on", "enable", "switch on", "activate"].contains(&&m[1]) { "включи" } else { "выключи" }));
+        }
+    }
+    if let Some(m) = c(rx!(r"^turn (.+) (on|off)$")) {
+        if let Some(w) = switch(&m[1]) {
+            return Some(format!("{} {w}", if &m[2] == "on" { "включи" } else { "выключи" }));
+        }
+    }
+    if let Some(m) = c(rx!(r"^(?:close|quit|exit) (?:the |my )?([\w.-]+(?: [\w.-]+){0,2})$")).filter(|m| !tasky(&m[1]) && !is(rx!(r"\b(?:window|windows|tab|tabs|file|files|door|everything|all|page|settings|browser)\b|^(?:this|it|that|yourself|kira)$"), &m[1])) {
+        return Some(format!("закрой {}", program(&m[1])));
+    }
+    if let Some(m) = c(rx!(r"^is (.+?) (?:on|off|enabled|disabled|running|active)$")) {
+        if let Some(w) = switch(&m[1]) {
+            return Some(format!("включен ли {w}"));
+        }
+    }
+    if let Some(m) = c(rx!(&format!(r"^(?:set |turn |change )?(?:the )?(?:screen )?brightness(?: to| at)? ({N})(?: percent)?$"))) {
+        return Some(format!("яркость {}", number(&m[1])?));
     }
     // -- таймеры и напоминания
     if let Some(m) = c(rx!(&format!(r"^(?:(?:set|start|create|make|put) )?(?:a |the )?timer (?:for |to |on )?((?:a )?half (?:an |a )?hour|an? hour and a half|one and a half hours|{N}[ -]{UNIT})(?: (?:for|to|called) (.+))?$"))) {

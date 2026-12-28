@@ -263,7 +263,7 @@ pub fn read(window: &Node, browser: bool) -> Page {
                 name = "поле ввода".into();
             }
             if !name.is_empty() {
-                let el = (Element { name, kind: k.into(), x, y, password: i.role == 40 }, n.clone());
+                let el = (Element { name, kind: k.into(), x, y, password: i.role == 40, ..Default::default() }, n.clone());
                 let into = if inside { &mut page } else { &mut rest };
                 match into.last_mut().filter(|l| l.0.name == el.0.name) {
                     Some(l) => *l = el, // строка и ссылка в ней — одно и то же

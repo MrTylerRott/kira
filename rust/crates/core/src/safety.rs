@@ -7,6 +7,7 @@
 use crate::actions::{Act, Action, Origin};
 use crate::ru::{cut, is, norm};
 use crate::rx;
+use crate::system::Script;
 
 fn risky(s: &str) -> bool {
     is(rx!(r"(?i)(?<!\w)(?:удал\w*|стереть|сотри\w*|очист\w*|отправ\w*|опублик\w*|оплат\w*|куп(?:ить|и)|покупк\w*|заказать|оформ\w*|перевести|перечисл\w*|перевод средств|установ\w*|деинсталл\w*|сброс\w*|форматир\w*|выйти|выход|заверш\w*|перезагруз\w*|выключ\w*|отключ\w*|разреш\w*|принять|приним\w*|соглас\w*|подтвер\w*|подпис\w*|заменить|перезаписать|запуст\w*|выполнить|снять задачу|не сохранять|ответить|поделиться|delete|remove|erase|format|uninstall|install|send|post|publish|submit|buy|pay|purchase|order|checkout|transfer|empty|reset|sign out|log ?out|shut ?down|restart|turn off|allow|grant|accept|agree|confirm|replace|overwrite|run|execute|end task|terminate|open anyway|keep anyway|don'?t save|reply|share|subscribe|unsubscribe|discard)(?!\w)"), s)
@@ -378,6 +379,18 @@ pub fn judge(a: &Action, c: &Context) -> Verdict {
             if *open && EXECUTABLE.contains(&ext.as_str()) { ask(format!("запустить файл {file}")) } else { Verdict::Allow }
         }
         Act::Site(url) => judge_site(url, model),
+        // Программа сама спросит о несохранённом, но вкладки и заполненные формы браузер забудет молча.
+        Act::Close { .. } => if model && is(rx!(r"(?i)chrome|edge|firefox|opera|brave|vivaldi|browser|браузер|safari"), &c.target) { ask(format!("закрыть «{}»", cut(&c.target, 40))) } else { Verdict::Allow },
+        Act::Set { what, value } => crate::system::danger(what, value).map_or(Verdict::Allow, |d| ask(d.into())),
+        Act::Run { about, script, admin } => match crate::system::judge_here(script, *admin) {
+            Script::Read => Verdict::Allow,
+            Script::Never(why) => Verdict::Deny { why: why.into(), retry: true },
+            Script::Change(why) => {
+                // Что команда делает на самом деле, решают её слова, а не пояснение модели; сама она видна рядом с вопросом.
+                let what = if about.is_empty() { "системную команду, она на экране".to_string() } else { cut(about, 120).trim_end_matches(['.', '?', '!']).to_string() };
+                ask(if why.is_empty() { format!("выполнить: {what}") } else { format!("осторожно: {}. Выполнить: {what}", why.join(", ")) })
+            }
+        },
         _ => Verdict::Allow,
     }
 }

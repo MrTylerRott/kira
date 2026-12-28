@@ -53,6 +53,11 @@ impl Apps {
         if let Some(s) = SPECIAL.iter().find(|s| s.0 == want) {
             return Some(App { name: name.into(), launch: s.1.into(), window: 0 });
         }
+        // Страницы настроек, которые модель знает по именам: «ms-settings:display».
+        let page = name.trim().to_lowercase();
+        if kira_core::ru::is(&kira_core::ru::made(r"^ms-settings:[a-z-]*$"), &page) {
+            return Some(App { name: "Параметры".into(), launch: page, window: 0 });
+        }
         let alias = ALIASES.iter().find(|a| a.0 == want).map(|a| a.1);
         let list = self.wait(15);
         let mut best: Option<(f64, &(String, String))> = None;
@@ -73,7 +78,8 @@ fn open_window(label: &str) -> isize {
     let hit = windows().into_iter().find(|h| {
         let t = text(*h);
         let tail = [" - ", " – ", " — "].iter().filter_map(|d| t.rfind(d).map(|i| i + d.len())).max().map_or("", |i| &t[i..]);
-        norm(&t) == want || (!tail.is_empty() && norm(tail) == want)
+        // Spotify пишет в заголовке играющую песню, а не себя: тогда узнаём по имени файла.
+        norm(&t) == want || (!tail.is_empty() && norm(tail) == want) || want.split(' ').next_back().is_some_and(|w| w.len() > 3 && super::exe(*h) == w)
     });
     hit.map_or(0, |h| h.0 as isize)
 }

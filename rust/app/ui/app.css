@@ -131,3 +131,9 @@ form.tok{padding-top:14px}.tok{padding-bottom:14px;display:grid;gap:10px}.tok .t
 .card.pad,p.pad{padding:18px 20px}.m .top.net4{grid-template-columns:minmax(0,1fr) auto 46px}.tiles.prof{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.tiles.prof .tile{text-align:left;display:grid;gap:4px;align-content:start;padding:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}.tiles.prof .tile[aria-checked=true]{box-shadow:0 0 0 2px var(--accent)}.set.sim>div:first-child{display:grid;gap:4px}.spot.bad{background:var(--danger)}.spot.warn{background:var(--warn)}.spot:not([style]):not(.bad):not(.warn){background:var(--fill2)}.good{color:var(--good-text)}.wrap textarea{width:100%;resize:vertical;font:inherit;font-variant-numeric:tabular-nums;border:0;border-radius:9px;background:var(--fill);padding:8px 10px;color:inherit}
 input[type=date]{height:32px;padding:0 10px;border-radius:9px;border:0;background:var(--fill)}
 @media(max-width:1000px){.two.even{grid-template-columns:1fr}}@media(max-width:760px){.nav .gmark{position:absolute;margin:18px 0 0 18px;width:14px;height:14px;background-color:var(--surface)}.nav{position:relative}.m .top.net{grid-template-columns:minmax(0,1fr) auto}.ev{grid-template-columns:62px minmax(0,1fr)}}
+
+/* Команда, о которой спрашивают, и список неудачных просьб. */
+.askbox code,.ask code{display:block;margin-top:5px;padding:6px 9px;border-radius:9px;background:var(--bg);font:12px/1.45 ui-monospace,Consolas,Menlo,monospace;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.askbox code{max-height:120px}.ask code{max-height:74px}.ask.tall b{-webkit-line-clamp:6;font-size:13.5px}
+.misses{margin-top:10px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;user-select:text}
+.btn.quiet{opacity:.72}.btn.quiet:hover,.btn.quiet:focus-visible{opacity:1}

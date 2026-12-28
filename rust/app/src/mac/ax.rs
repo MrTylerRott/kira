@@ -253,7 +253,7 @@ pub fn read(window: &Ax, browser: bool) -> (Vec<Element>, Vec<String>) {
             let name = name.trim().to_string();
             if !name.is_empty() {
                 let into = if inside { &mut page } else { &mut rest };
-                let el = Element { password: e.secret(), kind: k.into(), x, y, name };
+                let el = Element { password: e.secret(), kind: k.into(), x, y, name, ..Default::default() };
                 match into.last_mut().filter(|l| l.name == el.name) {
                     Some(l) => *l = el, // строка и ссылка в ней — одно и то же
                     None => into.push(el),

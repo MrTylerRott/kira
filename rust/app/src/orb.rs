@@ -45,6 +45,8 @@ static SEEN: AtomicBool = AtomicBool::new(false);
 static OPEN: AtomicBool = AtomicBool::new(true);
 
 const ASK: (f64, f64) = (320.0, 148.0);
+/// Вместе с командой, о которой спрашивают.
+const ASK_TALL: f64 = 310.0;
 /// Ширина окошка с текстом ответа; высоту просит сама страница, но не больше этой доли экрана.
 const CAPTION: f64 = 620.0;
 const TALL: f64 = 0.45;
@@ -111,12 +113,14 @@ fn place(w: &WebviewWindow) {
 }
 
 /// Вопрос встаёт рядом с кружком, а без кружка — над часами, и не вылезает за экран.
-fn place_ask(orb: &WebviewWindow, ask: &WebviewWindow, seen: bool) {
+fn place_ask(orb: &WebviewWindow, ask: &WebviewWindow, seen: bool, tall: bool) {
     let c = middle(orb).filter(|_| seen);
     let m = c.and_then(|c| orb.monitor_from_point(c.0 as f64, c.1 as f64).ok().flatten()).or(orb.primary_monitor().ok().flatten());
     let Some(m) = m else { return };
     let (k, a) = (m.scale_factor(), m.work_area());
-    let (w, h) = ((ASK.0 * k) as i32, (ASK.1 * k) as i32);
+    let high = if tall { ASK_TALL } else { ASK.1 };
+    let _ = ask.set_size(LogicalSize::new(ASK.0, high));
+    let (w, h) = ((ASK.0 * k) as i32, (high * k) as i32);
     let (right, bottom) = (a.position.x + a.size.width as i32, a.position.y + a.size.height as i32);
     let (x, y) = match c {
         Some((x, y)) => {
@@ -375,7 +379,7 @@ fn watch(app: AppHandle, orb: WebviewWindow, ask: WebviewWindow, cap: WebviewWin
         if (need && !main) != asked {
             asked = need && !main;
             if asked {
-                place_ask(&orb, &ask, want);
+                place_ask(&orb, &ask, want, c.asking_script());
             }
             crate::host::reveal(&ask, asked);
         }

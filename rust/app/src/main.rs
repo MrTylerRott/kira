@@ -2,6 +2,8 @@
 //! Окно «Киры»: показывает ядро и передаёт ему команды.
 
 mod host;
+#[cfg(unix)]
+mod shell;
 mod orb;
 mod update;
 #[cfg(target_os = "linux")]

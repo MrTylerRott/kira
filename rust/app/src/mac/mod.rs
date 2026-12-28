@@ -6,6 +6,7 @@
 mod apps;
 mod ax;
 mod guard;
+mod pc;
 pub mod sensors;
 
 use ax::Ax;
@@ -558,6 +559,27 @@ impl Desktop for Desk {
             _ => 16,
         })
     }
+    fn players(&self) -> Option<Vec<Player>> {
+        pc::players()
+    }
+    fn heard(&self) -> Option<Vec<Player>> {
+        pc::heard()
+    }
+    fn player(&self, id: &str, op: &str) -> Res<()> {
+        pc::player(id, op)
+    }
+    fn programs(&self) -> Vec<String> {
+        pc::programs()
+    }
+    fn state(&self, what: &str) -> Res<String> {
+        pc::state(what)
+    }
+    fn set(&self, what: &str, value: &str) -> Res<()> {
+        pc::set(self, what, value)
+    }
+    fn run(&self, script: &str, admin: bool) -> Res<kira_core::system::Ran> {
+        pc::run(self, script, admin)
+    }
     fn window(&self, op: &str) -> Res<()> {
         allowed()?;
         let w = front().ok_or("Нет открытого окна.")?;
@@ -1047,6 +1069,7 @@ pub fn check() -> i32 {
     out.push(format!("окно: «{}» ({}), элементов {}, текстов {}", s.title, s.app, s.items.len(), s.texts.len()));
     out.extend(s.items.iter().take(30).map(|e| format!("  {} «{}» {},{}", e.kind, e.name, e.x, e.y)));
     out.push(format!("громкость: {:?}", d.level()));
+    out.extend(pc::check(&d));
     out.push(format!("место: {:?}", d.place()));
     out.push(format!("снимок: {:?}", d.picture().map(|s| (s.width, s.height))));
     let was = save();

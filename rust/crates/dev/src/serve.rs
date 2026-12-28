@@ -3,7 +3,7 @@ use kira_core::app::{App, Host};
 use kira_core::monitor::{Disk, Gpu, NoSensors, Sensors};
 use kira_core::safety::Context;
 use kira_core::window::Own;
-use kira_core::screen::{App as Program, Desktop, Element, Guard, Picked, Place, Res, Screen, Shot};
+use kira_core::screen::{App as Program, Desktop, Element, Guard, Picked, Place, Player, Res, Screen, Shot};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -28,7 +28,7 @@ impl Fake { fn note(&self, s: String) -> Res<()> { println!("ПК: {s}"); self.d
 impl Desktop for Fake {
     fn screen(&self) -> Screen {
         if !*self.open.lock().unwrap() { return Screen { window: 1, title: "Рабочий стол".into(), app: "explorer".into(), ..Default::default() }; }
-        let b = |n: &str, x| Element { name: n.into(), kind: "Button".into(), x, y: 1, password: false };
+        let b = |n: &str, x| Element { name: n.into(), kind: "Button".into(), x, y: 1, ..Default::default() };
         Screen { window: 2, title: "Калькулятор".into(), app: "calculatorapp".into(), items: vec![b("Очистить", 1), b("Равно", 2), b("Система", 3)], texts: vec![format!("Отображать как {}", self.shown.lock().unwrap())], ..Default::default() }
     }
     fn context(&self, _: Option<&Screen>) -> Res<Context> { let s = self.screen(); Ok(Context { app: s.app, title: s.title, ..Default::default() }) }
@@ -45,6 +45,10 @@ impl Desktop for Fake {
     fn scroll(&self, _: bool, _: f64) -> Res<()> { Ok(()) }
     fn volume(&self, op: &str, v: u32) -> Res<()> { self.note(format!("громкость {op} {v}")) }
     fn media(&self, _: &str) -> Res<()> { Ok(()) }
+    fn players(&self) -> Option<Vec<Player>> { Some(vec![]) }
+    fn state(&self, _: &str) -> Res<String> { Ok(if self.did.lock().unwrap().iter().any(|d| d.starts_with("set")) { "off" } else { "on" }.into()) }
+    fn set(&self, what: &str, v: &str) -> Res<()> { self.note(format!("set {what} {v}")) }
+    fn run(&self, script: &str, _: bool) -> Res<kira_core::system::Ran> { self.note(format!("run {script}")).map(|_| kira_core::system::Ran { ok: true, out: String::new() }) }
     fn window(&self, _: &str) -> Res<()> { Ok(()) }
     fn power(&self, op: &str) -> Res<()> { self.note(format!("питание {op}")) }
     fn open_url(&self, u: &str) -> Res<()> { { *OPENED.lock().unwrap() = u.into(); self.note(format!("адрес {u}")) } }

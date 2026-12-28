@@ -4,7 +4,7 @@ members = ["crates/guard", "crates/core", "crates/dev", "app"]
 default-members = ["crates/guard", "crates/core"]
 
 [workspace.package]
-version = "1.7.1"
+version = "1.8.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 

@@ -6,12 +6,12 @@ use crate::files;
 use crate::ru::{caps, cut, is, norm, plural, shown, similar, MONTHS};
 use crate::rx;
 use crate::safety::{self, Context, Verdict};
-use crate::screen::{Desktop, Element, Res, Screen};
+use crate::screen::{App, Desktop, Element, Res, Screen};
 use chrono::{Datelike, Local, Timelike};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const DAYS: [&str; 7] = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
@@ -23,16 +23,22 @@ pub struct Outcome {
     pub text: String,
     /// человек отказал: продолжать цепочку нельзя
     pub stopped: bool,
+    /// результат проверен, а не предположен
+    pub sure: bool,
 }
 
-fn yes(text: impl Into<String>) -> Outcome {
-    Outcome { ok: true, text: text.into(), stopped: false }
+pub(crate) fn yes(text: impl Into<String>) -> Outcome {
+    Outcome { ok: true, text: text.into(), stopped: false, sure: false }
 }
-fn no(text: impl Into<String>) -> Outcome {
-    Outcome { ok: false, text: text.into(), stopped: false }
+/// Сделано, и мы это увидели.
+pub(crate) fn seen(text: impl Into<String>) -> Outcome {
+    Outcome { sure: true, ..yes(text) }
 }
-fn halt(text: impl Into<String>) -> Outcome {
-    Outcome { ok: false, text: text.into(), stopped: true }
+pub(crate) fn no(text: impl Into<String>) -> Outcome {
+    Outcome { ok: false, text: text.into(), stopped: false, sure: false }
+}
+pub(crate) fn halt(text: impl Into<String>) -> Outcome {
+    Outcome { ok: false, text: text.into(), stopped: true, sure: false }
 }
 
 /// Имена, которые видит модель; одинаковые нумеруются: «Открыть [2]».
@@ -63,7 +69,7 @@ pub fn by_label<'a>(items: &'a [Element], name: &str) -> Option<&'a Element> {
     let marks: Vec<String> = labels(items).iter().map(|m| m.to_lowercase()).collect();
     let said = shown(name, 200).to_lowercase();
     let short = |s: &str| {
-        rx!(r"\s*\((?:кнопка|ссылка|поле|меню|вкладка|пункт|флажок|вариант|список|заголовок|текст)\)$").replace(s, "").into_owned()
+        rx!(r"\s*\((?:кнопка|ссылка|поле|меню|вкладка|пункт|флажок|вариант|список|заголовок|текст)(?:, (?:включено|выключено))?\)$").replace(s, "").into_owned()
     };
     // Как сказано; без вида в скобках; без лишних кавычек вокруг имени.
     let plain = short(&said);
@@ -109,7 +115,7 @@ type Ask = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 type Tell = Arc<dyn Fn(&str) + Send + Sync>;
 
 pub struct Executor {
-    os: Arc<dyn Desktop>,
+    pub(crate) os: Arc<dyn Desktop>,
     pub confirm: Ask,
     pub remind: Tell,
     /// есть ли такой адрес в интернете: модель иногда выдумывает
@@ -121,11 +127,23 @@ pub struct Executor {
     pub timer: Arc<dyn Fn(u64, &str) -> bool + Send + Sync>,
     /// это название самой «Киры»? true во втором — и открыть её окно
     pub own: Arc<dyn Fn(&str, bool) -> bool + Send + Sync>,
+    /// можно ли управлять компьютером; если ещё не разрешали — спросит
+    pub control: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// true — ждём ответа человека системе, мышь свободна
+    pub hold: Arc<dyn Fn(bool) + Send + Sync>,
+    /// показать рядом с вопросом саму команду; пусто — убрать
+    pub detail: Tell,
+    /// просьбу отменили
+    pub stopped: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// во сколько раз дольше ждать: в тестах — меньше
+    pub patience: f64,
+    /// что сделано по последней просьбе: хранится только здесь, в памяти
+    pub trace: Mutex<Vec<String>>,
 }
 
 impl Executor {
     pub fn new(os: Arc<dyn Desktop>, confirm: Ask, remind: Tell) -> Self {
-        Executor { os, confirm, remind, exists: Arc::new(site_exists), roots: Arc::new(|| files::roots(&files::home())), count: AtomicUsize::new(0), journal: Default::default(), timer: Arc::new(|_, _| false), own: Arc::new(|_, _| false) }
+        Executor { os, confirm, remind, exists: Arc::new(site_exists), roots: Arc::new(|| files::roots(&files::home())), count: AtomicUsize::new(0), journal: Default::default(), timer: Arc::new(|_, _| false), own: Arc::new(|_, _| false), control: Arc::new(|| false), hold: Arc::new(|_| {}), detail: Arc::new(|_| {}), stopped: Arc::new(|| false), patience: 1.0, trace: Default::default() }
     }
 
     /// Сколько действий начато.
@@ -145,7 +163,14 @@ impl Executor {
         if let Some((what, back)) = back.filter(|_| r.ok) {
             self.journal.add(what, back);
         }
-        let said = if matches!(a.act, Act::Type(_)) { String::new() } else { cut(&r.text, 120) };
+        // Ни напечатанное, ни вывод системных команд, ни названия песен в журнал не попадают.
+        let said = if matches!(a.act, Act::Type(_) | Act::Run { .. } | Act::Media { .. } | Act::Play { .. }) { String::new() } else { cut(&r.text, 120) };
+        let what = if let Act::Run { script, .. } = &a.act { cut(script, 400) } else { a.safe() };
+        let mut t = self.trace.lock().unwrap();
+        if t.len() < 40 {
+            t.push(format!("{} {what} -> {}{}", a.kind(), if r.ok { "ок" } else { "нет" }, if matches!(a.act, Act::Type(_)) { String::new() } else { format!(": {}", cut(&r.text, 200)) }));
+        }
+        drop(t);
         log::info!("итог: {} {said}", if r.ok { "ок" } else { "нет" });
         r
     }
@@ -183,10 +208,36 @@ impl Executor {
                 let (v, mute) = os.level()?;
                 ("громкость".into(), Back::Volume(v, mute))
             }
-            Act::Media(op) => {
-                let (os, op) = (os.clone(), match *op { "next" => "prev", "prev" => "next", _ => "playpause" });
-                ("музыка".into(), Back::Do(Box::new(move || os.media(op))))
+            Act::Media { op: "what", .. } => return None,
+            Act::Media { op, .. } => {
+                let (os, op) = (os.clone(), *op);
+                // Возвращаем тем же программам то, что было: играло — играет.
+                match os.players() {
+                    None => ("музыка".into(), Back::Do(Box::new(move || os.media(match op { "next" => "prev", "prev" => "next", _ => "playpause" })))),
+                    Some(was) => ("музыка".into(), Back::Do(Box::new(move || {
+                        if ["next", "prev"].contains(&op) {
+                            return was.iter().find(|p| p.playing).or(was.first()).map_or(Ok(()), |p| os.player(&p.id, if op == "next" { "prev" } else { "next" }));
+                        }
+                        for p in os.players().unwrap_or_default() {
+                            if let Some(w) = was.iter().find(|w| w.id == p.id && w.playing != p.playing) {
+                                os.player(&w.id, if w.playing { "play" } else { "pause" })?;
+                            }
+                        }
+                        Ok(())
+                    }))),
+                }
             }
+            Act::Set { value, .. } if value == "?" => return None,
+            Act::Set { what, .. } => {
+                let (os, what, was) = (os.clone(), *what, os.state(what).ok()?);
+                (crate::system::title(what).into(), Back::Do(Box::new(move || os.set(what, &was))))
+            }
+            Act::Close { name, .. } => {
+                let app = os.find_app(name).filter(|a| a.window != 0)?;
+                let (os, app) = (os.clone(), App { window: 0, ..app });
+                (format!("программа «{}»", app.name), Back::Do(Box::new(move || os.launch(&app))))
+            }
+            Act::Run { about, .. } => (format!("команда «{}»", cut(about, 40)), Back::Never),
             Act::Window("close") => {
                 let p = os.place()?;
                 (format!("окно «{}»", cut(&p.title, 40)), Back::Reopen(p))
@@ -214,10 +265,10 @@ impl Executor {
     }
 
     /// None — можно; иначе готовый отказ. Второе — спрашивали ли человека.
-    fn allowed(&self, a: &Action, c: &Context) -> (Option<Outcome>, bool) {
+    pub(crate) fn allowed(&self, a: &Action, c: &Context) -> (Option<Outcome>, bool) {
         match safety::judge(a, c) {
             Verdict::Allow => (None, false),
-            Verdict::Deny { why, retry } => (Some(Outcome { ok: false, text: why, stopped: !retry }), false),
+            Verdict::Deny { why, retry } => (Some(Outcome { ok: false, text: why, stopped: !retry, sure: false }), false),
             Verdict::Confirm(what) => ((!(self.confirm)(&what)).then(|| halt("Отменено.")), true),
         }
     }
@@ -278,16 +329,27 @@ impl Executor {
                 os.scroll(*up, *pages)?;
                 yes("")
             }
+            // «Выключи звук» дважды не должно его включить: клавиша — переключатель, поэтому сначала смотрим.
+            Act::Volume { op: op @ ("on" | "off"), .. } => {
+                let mute = *op == "off";
+                match os.level() {
+                    Some((_, now)) if now == mute => {}
+                    _ => os.volume("mute", 0)?,
+                }
+                seen(if a.by == Origin::Model { if mute { "Звук выключен." } else { "Звук включён." } } else { "" })
+            }
             Act::Volume { op, value } => {
                 os.volume(op, *value)?;
                 // «На 10 % тише»: говорим, сколько стало. Без числа молчим: и так слышно.
                 let now = if *op == "set" { Some((*value, false)) } else if *value > 0 { os.level() } else { None };
-                yes(now.map_or(String::new(), |(v, off)| if off { format!("Громкость {v}%, но звук выключен.") } else { format!("Громкость {v}%.") }))
+                seen(now.map_or(String::new(), |(v, off)| if off { format!("Громкость {v}%, но звук выключен.") } else { format!("Громкость {v}%.") }))
             }
-            Act::Media(op) => {
-                os.media(op)?;
-                yes("")
-            }
+            Act::Media { op, app } => return self.media(a, op, app),
+            Act::Play { what, app } => return self.play(what, app),
+            Act::Close { name, .. } if (self.own)(name, false) => no("Своё окно я закрываю по просьбе «закройся»."),
+            Act::Close { name, .. } => return self.close_app(a, name),
+            Act::Set { what, value } => return self.set(a, what, value),
+            Act::Run { about, script, admin } => return self.script(a, about, script, *admin),
             Act::Window(op) => return self.input(a, || os.window(op), String::new()),
             Act::Power(op) => {
                 if let (Some(r), _) = self.allowed(a, &Context::default()) {
@@ -321,7 +383,7 @@ impl Executor {
                     (sec, ("секунду", "секунды", "секунд"))
                 };
                 let span = format!("{n} {}", plural(n, w.0, w.1, w.2));
-                yes(if label.is_empty() { format!("Таймер на {span}.") } else { format!("Напомню через {span}.") })
+                seen(if label.is_empty() { format!("Таймер на {span}.") } else { format!("Напомню через {span}.") })
             }
             Act::Time => {
                 let n = Local::now();
@@ -331,7 +393,7 @@ impl Executor {
                 let n = Local::now();
                 yes(format!("Сегодня {}, {} {}.", DAYS[n.weekday().num_days_from_monday() as usize], n.day(), MONTHS[n.month0() as usize]))
             }
-            Act::Wait(_) | Act::Say(_) | Act::Done(_) | Act::Hard => no("Не действие."),
+            Act::Wait(_) | Act::Say(_) | Act::Done(_) | Act::Ask(_) | Act::Hard => no("Не действие."),
         })
     }
 

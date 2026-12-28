@@ -7,6 +7,7 @@ mod amd;
 mod apps;
 mod guard;
 mod more;
+mod pc;
 pub mod sensors;
 mod uia;
 
@@ -14,7 +15,8 @@ use guard::Watch;
 use kira_core::engine::{Hooks, HOOKS};
 use kira_core::ru::cut;
 use kira_core::safety::{outbound, terminal, Context};
-use kira_core::screen::{App, Desktop, Element, Game, Guard, Picked, Place, Res, Screen, Shot};
+use kira_core::screen::{App, Desktop, Element, Game, Guard, Picked, Place, Player, Res, Screen, Shot};
+use kira_core::system::Ran;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::process::{Child, Command};
@@ -583,6 +585,11 @@ impl Desktop for Desk {
 
     fn volume(&self, op: &str, value: u32) -> Res<()> {
         let Err(e) = more::volume(op, value) else { return Ok(()) };
+        // Устройство отвечает, но уровень не принял: клавиши после него изменили бы громкость второй раз.
+        if more::level().is_some() {
+            log::warn!("громкость: Windows не приняла новый уровень: {e}");
+            return Err("Windows не дала изменить громкость.".into());
+        }
         log::warn!("громкость напрямую не меняется, нажимаю клавиши: {e}");
         let many = |k: &str, n: u32| (0..n).try_for_each(|_| self.press(k));
         let step = if value == 0 { 5 } else { (value + 1) / 2 };
@@ -646,6 +653,25 @@ impl Desktop for Desk {
     }
     fn mouse_stops(&self, on: bool) {
         self.mouse.store(on, Ordering::SeqCst);
+    }
+
+    fn players(&self) -> Option<Vec<Player>> {
+        pc::players()
+    }
+    fn player(&self, id: &str, op: &str) -> Res<()> {
+        pc::player(id, op)
+    }
+    fn programs(&self) -> Vec<String> {
+        pc::programs()
+    }
+    fn state(&self, what: &str) -> Res<String> {
+        pc::state(what)
+    }
+    fn set(&self, what: &str, value: &str) -> Res<()> {
+        pc::set(self, what, value)
+    }
+    fn run(&self, script: &str, admin: bool) -> Res<Ran> {
+        pc::run(self, script, admin)
     }
 
     fn front(&self) -> isize {
@@ -773,6 +799,7 @@ pub fn check() -> i32 {
     c.disks(&mut disks);
     out.push(format!("диски: {disks:?}"));
     out.push(format!("громкость: {:?}", d.level()));
+    out.extend(pc::check(&d));
     let door = std::net::TcpListener::bind("127.0.0.1:0").ok();
     let port = door.as_ref().and_then(|d| d.local_addr().ok()).map_or(0, |a| a.port());
     let (open, at) = (listening(port), std::time::Instant::now());

@@ -8,6 +8,7 @@ use crate::executor::Executor;
 use crate::extras::{dictate, undo, Extras};
 use crate::instant;
 use crate::llm::Trouble;
+use crate::misses::{self, Misses, Turn};
 use crate::ru::{caps, cut, feminine, latin, norm, ratio};
 use crate::rx;
 use crate::screen::{Desktop, Guard};
@@ -36,6 +37,8 @@ pub trait View: Send + Sync {
     fn files(&self, _paths: &[std::path::PathBuf]) {}
     /// текст ответа поверх окон; пусто — убрать
     fn caption(&self, _text: &str) {}
+    /// сама системная команда рядом с вопросом; пусто — убрать
+    fn detail(&self, _text: &str) {}
     /// забыть показанный разговор
     fn clear(&self) {}
 }
@@ -179,6 +182,11 @@ pub struct Assistant {
     pub on_tongue: Hook<dyn Fn(&str) + Send + Sync>,
     /// сейчас говорим по-английски
     english: Arc<AtomicBool>,
+    /// последняя просьба целиком: на случай «ты сделала не то»
+    turn: Mutex<Turn>,
+    pub misses: Misses,
+    /// ждём, пока объяснят, что нужно было сделать
+    fix: Mutex<Option<Instant>>,
     /// разговор только что очистили: ответ об этом в него не пишем
     wiped: AtomicBool,
 }
@@ -187,6 +195,7 @@ impl Assistant {
     pub fn new(cfg: Arc<RwLock<Config>>, os: Arc<dyn Desktop>, voice: Arc<dyn Voice>, view: Arc<dyn View>, brains: Arc<Brains>) -> Arc<Self> {
         Arc::new_cyclic(|me: &std::sync::Weak<Assistant>| {
             let (a, b) = (me.clone(), me.clone());
+            let home = cfg.read().unwrap().home.clone();
             let extras = Extras::new(cfg.clone());
             let mut ex = Executor::new(os.clone(), Arc::new(move |w| a.upgrade().is_some_and(|x| x.confirm(w))), Arc::new(move |t| if let Some(x) = b.upgrade() { x.remind(t) }));
             ex.journal = extras.journal.clone();
@@ -194,6 +203,16 @@ impl Assistant {
             ex.timer = Arc::new(move |sec, label| x.timer(sec, label));
             let o = me.clone();
             ex.own = Arc::new(move |what, open| o.upgrade().is_some_and(|x| window::is_me(what, &x.name()) && (!open || x.frame(Own::Show))));
+            let c = me.clone();
+            ex.control = Arc::new(move || c.upgrade().is_some_and(|x| x.may_control()));
+            let h = me.clone();
+            ex.hold = Arc::new(move |on| if let Some(g) = h.upgrade().and_then(|x| x.guard_now()) {
+                if on { g.pause() } else { g.resume() }
+            });
+            let v = view.clone();
+            ex.detail = Arc::new(move |t| v.detail(t));
+            let s = me.clone();
+            ex.stopped = Arc::new(move || s.upgrade().is_some_and(|x| x.cancelled()));
             let ex = Arc::new(ex);
             let mut agent = Agent::new(os.clone(), ex.clone());
             let x = extras.clone();
@@ -210,7 +229,7 @@ impl Assistant {
                 cfg, os, voice, view, brains, ex, extras, agent, busy: AtomicBool::new(false), cancel: AtomicBool::new(false), asked: AtomicBool::new(false), answer: Mutex::new(None), replied: Condvar::new(),
                 st: Mutex::new(Talking { open_until: None, request: String::new(), ended: old, steps: 0, began: old, joins: 0, more: false, next: None, guard: None, last_answer: String::new() }),
                 chime: AtomicU64::new(0), talking: Mutex::new(Arc::new(|| false)), on_name: Mutex::new(Arc::new(|_| {})), glance: Mutex::new(Arc::new(|| None)), about: Mutex::new(Arc::new(String::new)), spoken: AtomicBool::new(false),
-                frame: Mutex::new(Arc::new(|_| false)), on_model: Mutex::new(Arc::new(|_| None)), on_guard: Mutex::new(Arc::new(|_| Err("Защита подключений недоступна.".into()))), on_how: Mutex::new(Arc::new(|_| String::new())), on_tongue: Mutex::new(Arc::new(|_| {})), english, wiped: AtomicBool::new(false),
+                frame: Mutex::new(Arc::new(|_| false)), on_model: Mutex::new(Arc::new(|_| None)), on_guard: Mutex::new(Arc::new(|_| Err("Защита подключений недоступна.".into()))), on_how: Mutex::new(Arc::new(|_| String::new())), on_tongue: Mutex::new(Arc::new(|_| {})), english, wiped: AtomicBool::new(false), turn: Default::default(), misses: Misses::open(&home), fix: Default::default(),
             }
         })
     }
@@ -233,7 +252,7 @@ impl Assistant {
         });
     }
     /// Готовая фраза программы на языке разговора.
-    pub(crate) fn local(&self, text: &str) -> String {
+    pub fn local(&self, text: &str) -> String {
         if self.english() { crate::lang::en(text) } else { text.into() }
     }
     /// Просьба своими словами человека: грамматикам её передают переведённой, а модели нужна как сказана.
@@ -262,6 +281,43 @@ impl Assistant {
     }
     fn follow(&self) -> f64 {
         self.cfg.read().unwrap().follow_up
+    }
+    /// Сколько ждать ответа без имени: после вопроса — дольше, человеку нужно подумать.
+    fn room(&self, answer: &str) -> f64 {
+        if answer.trim_end().ends_with('?') { self.follow().max(WAIT_AFTER_NAME) } else { self.follow() }
+    }
+    /// Разрешено ли управлять компьютером. Ещё не разрешали — спрашиваем; отказ действует только на эту просьбу.
+    fn may_control(&self) -> bool {
+        if self.extras.has("control") {
+            return true;
+        }
+        if !self.confirm("разрешить мне управлять компьютером: менять его настройки и выполнять системные команды") {
+            return false;
+        }
+        let f = self.extras.turn_on.lock().unwrap().clone();
+        match f("control") {
+            Ok(_) => true,
+            Err(e) => {
+                log::warn!("управление компьютером не включилось: {e}");
+                false
+            }
+        }
+    }
+    /// Есть ли последняя просьба, про которую ещё не сказали «не то».
+    pub fn missable(&self) -> bool {
+        !self.turn.lock().unwrap().said.is_empty()
+    }
+    /// «Ты сделала не то»: запомнить последнюю просьбу на этом компьютере.
+    pub fn miss(&self) -> Result<String, String> {
+        let mut t = std::mem::take(&mut *self.turn.lock().unwrap());
+        if t.said.is_empty() {
+            return Err("Не вижу просьбы, о которой речь. Повторите её, пожалуйста.".into());
+        }
+        let f = self.about.lock().unwrap().clone();
+        t.model = f();
+        self.misses.add(t)?;
+        *self.fix.lock().unwrap() = Some(Instant::now());
+        Ok("Записал эту ошибку на вашем компьютере. Что нужно было сделать?".into())
     }
     pub fn busy(&self) -> bool {
         self.busy.load(Ordering::SeqCst)
@@ -500,6 +556,11 @@ impl Assistant {
         if !undo::asked(text) {
             self.extras.journal.begin(text);
         }
+        self.ex.trace.lock().unwrap().clear();
+        // Сразу после «ты сделала не то» человек говорит, что было нужно: запоминаем рядом.
+        if self.fix.lock().unwrap().take().is_some_and(|t| t.elapsed() < Duration::from_secs(60)) && ![instant::bye(&said), instant::yes(&said), instant::no(&said), misses::asked(text)].contains(&true) {
+            self.misses.meant(text);
+        }
         self.voice.hush();
         self.view.heard(text);
         if self.cfg.read().unwrap().log_requests {
@@ -646,6 +707,9 @@ impl Assistant {
             } else if c.she() {
                 answer = feminine(&answer);
             }
+            if !misses::asked(text) {
+                *self.turn.lock().unwrap() = Turn { said: text.into(), did: self.ex.trace.lock().unwrap().clone(), answer: answer.clone(), model: String::new() };
+            }
             log::info!("ответ: {}", if c.log_requests { cut(&answer, 200) } else { format!("слов {}", answer.split_whitespace().count()) });
             if !self.wiped.swap(false, Ordering::SeqCst) {
                 self.view.answer(&if answer.is_empty() { self.local("Готово.") } else { answer.clone() });
@@ -659,7 +723,7 @@ impl Assistant {
                 self.voice.say(&answer);
             }
             if !instant::bye(&norm(text)) {
-                self.st.lock().unwrap().open_until = Some(Instant::now() + Duration::from_secs_f64(self.follow()));
+                self.st.lock().unwrap().open_until = Some(Instant::now() + Duration::from_secs_f64(self.room(&answer)));
             }
         }
         // Отпускается последним: иначе старый ответ прозвучал бы поверх новой просьбы.
@@ -682,6 +746,9 @@ impl Assistant {
         if instant::bye(&said) {
             self.st.lock().unwrap().open_until = None;
             return Ok("Хорошо.".into());
+        }
+        if misses::asked(text) {
+            return self.miss().map_err(Trouble::Off);
         }
         if instant::repeat(&said) {
             let last = self.st.lock().unwrap().last_answer.clone();
@@ -759,6 +826,7 @@ impl Assistant {
         if let Some(r) = self.extra(text, own)? {
             return Ok(r);
         }
+        let mut tried = vec![];
         if let Some(a) = instant::match_(text) {
             debug_assert_eq!(a.by, Origin::User);
             if matches!(a.act, Act::Type(_)) {
@@ -768,26 +836,30 @@ impl Assistant {
             }
             let r = self.ex.run(&a, None);
             // «Включи что-нибудь весёлое» или незнакомое имя кнопки — пусть подумает модель.
-            if r.ok || r.stopped || !matches!(a.act, Act::Open { .. } | Act::Click { .. }) {
+            if r.ok || r.stopped || !matches!(a.act, Act::Open { .. } | Act::Click { .. } | Act::Close { .. } | Act::Media { op: "play", .. }) {
                 return Ok(r.text);
+            }
+            if !matches!(a.act, Act::Open { .. } | Act::Click { .. }) {
+                tried.push(format!("{} -> {}", a.kind(), r.text));
             }
             log::info!("быстрая команда не подошла, спрашиваю модель");
         }
-        self.ask_model(text)
+        self.ask_model(text, tried)
     }
 
-    fn ask_model(self: &Arc<Self>, text: &str) -> Result<String, Trouble> {
+    /// tried — что уже попробовала быстрая команда и что из этого вышло.
+    fn ask_model(self: &Arc<Self>, text: &str, tried: Vec<String>) -> Result<String, Trouble> {
         self.brains_ready()?;
         let (hard, text) = wants_hard(&self.as_said(text));
         let b = &self.brains;
         let has = b.has_hard();
         let status = |s: &str| self.view.status(s, "busy");
         let stopped = || self.cancelled();
-        let mut out = Reply { text: String::new(), end: End::Hard, done: vec![] };
+        let mut out = Reply { text: String::new(), end: End::Hard, done: tried.clone() };
         if !(hard && has) {
             let _t = b.turn(&status, &stopped, true)?;
             status("Думаю");
-            out = self.run(&text, &|m| b.easy(m), has, vec![], 0)?;
+            out = self.run(&text, &|m| b.easy(m), has, tried, 0)?;
             // Передать некому, а думать дольше эта модель умеет: ещё один заход.
             if out.end == End::Failed && !has && b.deepens(false) {
                 out = self.run(&text, &|m| b.easy(m), false, out.done, 2)?;
@@ -832,8 +904,8 @@ impl Assistant {
 
     /// Озвучка закончилась: окно «без имени» отсчитывается от этого момента.
     pub fn spoke(&self) {
-        let until = Instant::now() + Duration::from_secs_f64(self.follow());
         let mut st = self.st.lock().unwrap();
+        let until = Instant::now() + Duration::from_secs_f64(self.room(&st.last_answer));
         st.open_until = st.open_until.map(|o| o.max(until));
     }
 

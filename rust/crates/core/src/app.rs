@@ -70,6 +70,8 @@ struct Shown {
     status: String,
     state: String,
     ask: Option<String>,
+    /// команда, о которой спрашивают
+    detail: String,
     /// кнопка-подсказка: что сделать, чтобы всё заработало
     offer: Option<(String, String)>,
     lines: Vec<Line>,
@@ -133,6 +135,9 @@ impl View for Panel {
     }
     fn files(&self, paths: &[PathBuf]) {
         self.s.lock().unwrap().files = paths.to_vec();
+    }
+    fn detail(&self, text: &str) {
+        self.edit(|s| s.detail = text.into());
     }
     fn ask(&self, q: Option<&str>) {
         self.edit(|s| {
@@ -267,6 +272,8 @@ pub struct App {
     /// Микрофоны: список, тот, что по умолчанию, и когда спрашивали. Windows собирает его до нескольких секунд.
     /// растёт, когда меняются списки в настройках: окно их перечитывает
     lists: AtomicU64,
+    /// английский голос просили послушать: о неудаче скачивания говорим прямо
+    wish_en: AtomicBool,
     /// просьба окну рассказать, что в нём написано: номер и ответ
     look: (AtomicU64, Mutex<Option<(u64, String)>>),
     /// какую часть раздела защиты открыть
@@ -346,7 +353,7 @@ impl App {
         let app = Arc::new(App {
             guard, notify, hotkey, hushed: AtomicBool::new(false), cfg: shared, host_seal: host.seal, desktop: host.desktop, panel, monitor, engine, light, strata, brains, cloud, me, library, found: Default::default(), scanning: AtomicBool::new(false), hub: Hub::default(),
             jobs: Default::default(), ids: AtomicU64::new(1), memo: Mutex::new(memo), talk: Default::default(), talk_stop: AtomicBool::new(false), sound: Default::default(), missed: Mutex::new(None), muted: AtomicBool::new(false), fetching: AtomicBool::new(false), trying: AtomicBool::new(false),
-            loading: Mutex::new(()), told: Default::default(), checks: Default::default(), hw: Default::default(), quiet: host.quiet, dir_hint: Default::default(), after_game: Default::default(), lesson: Default::default(), mics: Default::default(), lists: AtomicU64::new(0), look: (AtomicU64::new(0), Mutex::new(None)), page: Mutex::new("kira".into()), page_ask: Default::default(),
+            loading: Mutex::new(()), told: Default::default(), checks: Default::default(), hw: Default::default(), quiet: host.quiet, dir_hint: Default::default(), after_game: Default::default(), lesson: Default::default(), mics: Default::default(), lists: AtomicU64::new(0), wish_en: Default::default(), look: (AtomicU64::new(0), Mutex::new(None)), page: Mutex::new("kira".into()), page_ask: Default::default(),
         });
         *cell.lock().unwrap() = Arc::downgrade(&app);
         app.wire();
@@ -1692,6 +1699,7 @@ impl App {
         let tell = |t: &str| if !self.me.busy() { self.panel.status(t, "idle") };
         let r = models::ensure(&c.speech_home(), voice, &tell).and_then(|root| Synth::new(&root, c.speed, voice));
         self.idle();
+        let sample = self.wish_en.swap(false, Ordering::SeqCst) || sample;
         match r {
             Err(e) if sample => self.tell(&format!("Английский голос не сменился. {e}")),
             // Скачивался сам: ответ на экране не заменяем.
@@ -1717,6 +1725,7 @@ impl App {
         let Some(sp) = sp else { return };
         let ready = sp.english.lock().unwrap().is_some() || self.english_voice(true).is_some();
         if !ready {
+            self.wish_en.store(true, Ordering::SeqCst);
             return; // скачивается: об этом уже сказано
         }
         let speak = self.cfg.read().unwrap().speak;
@@ -1954,7 +1963,7 @@ impl App {
     fn state(&self) -> Value {
         let c = self.cfg.read().unwrap().clone();
         let s = self.panel.s.lock().unwrap();
-        let shown = json!({"status": s.status, "state": s.state, "ask": s.ask, "offer": s.offer.as_ref().map(|o| json!({"text": o.0, "act": o.1})), "lines": s.lines});
+        let shown = json!({"status": s.status, "state": s.state, "ask": s.ask, "detail": s.detail, "offer": s.offer.as_ref().map(|o| json!({"text": o.0, "act": o.1})), "lines": s.lines});
         drop(s);
         let slots = self.engine.slots();
         let light = if slots.is_empty() { None } else { self.light.file().ok() };
@@ -1967,7 +1976,7 @@ impl App {
         drop(snd);
         let checks = self.checks.lock().unwrap().clone();
         json!({
-            "rev": self.panel.rev.load(Ordering::SeqCst), "guard": self.guard_brief(), "lists": self.lists.load(Ordering::SeqCst), "version": env!("CARGO_PKG_VERSION"), "name": c.name, "busy": self.me.busy(), "muted": self.muted.load(Ordering::SeqCst), "shown": shown, "slots": slots,
+            "rev": self.panel.rev.load(Ordering::SeqCst), "guard": self.guard_brief(), "lists": self.lists.load(Ordering::SeqCst), "version": env!("CARGO_PKG_VERSION"), "name": c.name, "busy": self.me.busy(), "missable": self.me.missable(), "muted": self.muted.load(Ordering::SeqCst), "shown": shown, "slots": slots,
             "jobs": *self.jobs.lock().unwrap(), "chat": chat, "mic": mic, "checks": {"busy": checks.0, "rows": checks.1}, "told": *self.told.lock().unwrap(), "os": std::env::consts::OS, "cli": self.brains.away().map(|n| json!({"name": n, "key": self.brains.by_api().is_some(), "limit": self.brains.by_cli().is_some_and(|m| self.brains.cli.spent(&m)), "out": self.brains.by_cli().is_some_and(|m| !self.brains.cli.have(&m)), "whose": self.brains.by_cli().map(|m| crate::cli::whose(&m).1)})), "look": self.look.0.load(Ordering::SeqCst), "light": {"on": c.light, "name": self.light.name(), "why": self.light.why()},
             "notices": *self.extras().notices.lock().unwrap(), "dictating": self.extras().dictation.on(), "resting": self.extras().resting.load(Ordering::SeqCst), "cfg": c, "strata": self.brains.open.load(Ordering::SeqCst) && self.strata.seen().is_some(), "scanning": self.scanning.load(Ordering::SeqCst), "found": self.found.lock().unwrap().len(),
         })
@@ -2003,6 +2012,10 @@ impl App {
     /// Пришло напоминание, и его ещё не закрыли.
     pub fn noticed(&self) -> bool {
         !self.extras().notices.lock().unwrap().is_empty()
+    }
+    /// Рядом с вопросом показана системная команда.
+    pub fn asking_script(&self) -> bool {
+        !self.panel.s.lock().unwrap().detail.is_empty()
     }
     pub fn asking(&self) -> bool {
         self.panel.s.lock().unwrap().ask.is_some()
@@ -2798,6 +2811,7 @@ impl App {
         let now = remind::local(extras::store::now());
         json!({
             "list": extras::ALL.iter().map(|i| json!({"id": i.id, "icon": i.icon, "title": i.title, "about": if cfg!(target_os = "macos") { i.about.replace("Проводнике", "Finder") } else { i.about.into() }, "say": i.say, "needs": i.needs, "on": c.has(i.id)})).collect::<Vec<_>>(),
+            "misses": self.me.misses.all().len(),
             "stress": x.stress.all().iter().map(|(w, a)| json!({"word": w, "look": extras::stress::look(w, *a)})).collect::<Vec<_>>(),
             "facts": x.memory.all(), "own": x.own.all(),
             "reminders": x.reminders.all().iter().map(|i| json!({"id": i.id, "text": remind::row(i, now)})).collect::<Vec<_>>(),
@@ -2816,6 +2830,13 @@ impl App {
         let need = || id.ok_or_else(|| "Записи уже нет.".to_string());
         let r = match cmd {
             "extras" => return Ok(self.show_extras()),
+            "miss" => return self.me.miss().map(|t| {
+                let t = self.me.local(&t);
+                self.panel.answer(&t);
+                json!(t)
+            }),
+            "misses" => return Ok(json!({"n": self.me.misses.all().len(), "text": self.me.misses.text()})),
+            "misses_clear" => self.me.misses.clear(),
             "extra" => return self.turn_extra(s("id"), a["on"].as_bool().unwrap_or(false)).map(|t| json!(t)),
             "fact_add" => x.memory.add(s("text")).map(drop),
             "fact_drop" => x.memory.remove(&[need()?]).map(drop),

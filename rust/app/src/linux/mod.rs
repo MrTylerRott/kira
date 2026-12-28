@@ -6,6 +6,7 @@
 mod apps;
 mod atspi;
 mod guard;
+mod pc;
 pub mod sensors;
 mod x11;
 
@@ -435,6 +436,24 @@ impl Desktop for Desk {
             Ok(false) => Err("Не вижу программы, которая играет музыку или видео.".into()),
             Err(e) => { log::warn!("музыка: {e}"); Err("Программа с музыкой не послушалась.".into()) }
         }
+    }
+    fn players(&self) -> Option<Vec<Player>> {
+        pc::players()
+    }
+    fn player(&self, id: &str, op: &str) -> Res<()> {
+        pc::player(id, op)
+    }
+    fn programs(&self) -> Vec<String> {
+        pc::programs()
+    }
+    fn state(&self, what: &str) -> Res<String> {
+        pc::state(what)
+    }
+    fn set(&self, what: &str, value: &str) -> Res<()> {
+        pc::set(self, what, value)
+    }
+    fn run(&self, script: &str, admin: bool) -> Res<kira_core::system::Ran> {
+        pc::run(self, script, admin)
     }
     fn window(&self, op: &str) -> Res<()> {
         let x = x()?;
@@ -875,6 +894,7 @@ pub fn check() -> i32 {
         out.extend(try_input(&d));
     }
     out.push(format!("громкость: {:?}, 30: {:?} -> {:?}", d.level(), d.volume("set", 30), d.level()));
+    out.extend(pc::check(&d));
     out.push(format!("на 10 тише: {:?} -> {:?}", d.volume("down", 10), d.level()));
     out.push(format!("музыка: {:?}", d.media("next")));
     let mut c = sensors::Counters::new();

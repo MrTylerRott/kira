@@ -4828,8 +4828,8 @@
 "Name, for example Work"
 ],
 [
-"Названия открытых окон и программ",
-"Names of open windows and programs"
+"Названия открытых окон, программ и играющей песни",
+"Names of open windows, programs and the song that is playing"
 ],
 [
 "Названия файлов и папок",
@@ -11266,5 +11266,437 @@
 [
 "— это может добавить чужая программа, и увидеть этого Кира не может.",
 "means another program may add it, and Kira cannot see that."
+],
+[
+"На этом компьютере не видно, что играет.",
+"This computer does not report what is playing."
+],
+[
+"Сейчас играет {}: {}.",
+"{1} is playing: {2}."
+],
+[
+"Сейчас ничего не играет.",
+"Nothing is playing right now."
+],
+[
+"Играет {} — {}.",
+"Playing {} — {}."
+],
+[
+"Играет {}.",
+"Playing {}."
+],
+[
+"Уже играет {} — {}.",
+"Already playing {} — {}."
+],
+[
+"Не вышло поставить на паузу: {} всё ещё играет.",
+"Could not pause: {} is still playing."
+],
+[
+"На паузе: {}.",
+"Paused: {}."
+],
+[
+"{} открыт, но продолжать там нечего. Скажите, какую песню включить.",
+"{} is open, but there is nothing to resume. Tell me which song to play."
+],
+[
+"Продолжать нечего: ни одна программа музыку не держит. Скажите, какую песню и где включить.",
+"There is nothing to resume: no program has music ready. Tell me which song to play and where."
+],
+[
+"{} не начал играть.",
+"{} did not start playing."
+],
+[
+"{} не принял команду.",
+"{} did not accept the command."
+],
+[
+"{} и так закрыт.",
+"{} is already closed."
+],
+[
+"{} закрыт.",
+"{} is closed."
+],
+[
+"{} не закрылся: возможно, спрашивает о несохранённом.",
+"{} did not close: it may be asking about unsaved work."
+],
+[
+"Своё окно я закрываю по просьбе «закройся».",
+"I close my own window when you say “hide”."
+],
+[
+"Wi-Fi включён.",
+"Wi-Fi is on."
+],
+[
+"Wi-Fi выключен.",
+"Wi-Fi is off."
+],
+[
+"Wi-Fi уже включён.",
+"Wi-Fi is already on."
+],
+[
+"Wi-Fi уже выключен.",
+"Wi-Fi is already off."
+],
+[
+"Bluetooth включён.",
+"Bluetooth is on."
+],
+[
+"Bluetooth выключен.",
+"Bluetooth is off."
+],
+[
+"Bluetooth уже включён.",
+"Bluetooth is already on."
+],
+[
+"Bluetooth уже выключен.",
+"Bluetooth is already off."
+],
+[
+"Режим полёта включён.",
+"Airplane mode is on."
+],
+[
+"Режим полёта выключен.",
+"Airplane mode is off."
+],
+[
+"Режим полёта уже включён.",
+"Airplane mode is already on."
+],
+[
+"Режим полёта уже выключен.",
+"Airplane mode is already off."
+],
+[
+"Брандмауэр включён.",
+"The firewall is on."
+],
+[
+"Брандмауэр выключен.",
+"The firewall is off."
+],
+[
+"Брандмауэр уже включён.",
+"The firewall is already on."
+],
+[
+"Брандмауэр уже выключен.",
+"The firewall is already off."
+],
+[
+"Брандмауэр включён не для всех сетей.",
+"The firewall is not on for every network."
+],
+[
+"Антивирус включён.",
+"The antivirus is on."
+],
+[
+"Антивирус выключен.",
+"The antivirus is off."
+],
+[
+"Антивирус уже включён.",
+"The antivirus is already on."
+],
+[
+"Антивирус уже выключен.",
+"The antivirus is already off."
+],
+[
+"Тема тёмная.",
+"The theme is dark."
+],
+[
+"Тема светлая.",
+"The theme is light."
+],
+[
+"Тема уже тёмная.",
+"The theme is already dark."
+],
+[
+"Тема уже светлая.",
+"The theme is already light."
+],
+[
+"Яркость {}%.",
+"Brightness {}%."
+],
+[
+"Яркость уже {}%.",
+"Brightness is already {}%."
+],
+[
+"Не получилось узнать яркость экрана.",
+"Could not read the screen brightness."
+],
+[
+"Хорошо, настройки компьютера не трогаю.",
+"All right, I will leave the computer settings alone."
+],
+[
+"Хорошо, системные команды не выполняю.",
+"All right, I will not run system commands."
+],
+[
+"Переключатель антивируса не сменился. Страница «Безопасность Windows» открыта: переключите «Защита в режиме реального времени» сами.",
+"The antivirus switch did not change. The Windows Security page is open: switch “Real-time protection” yourself."
+],
+[
+"Открыта страница «Безопасность Windows», но нажать переключатель я не могу. Переключите «Защита в режиме реального времени» сами.",
+"The Windows Security page is open, but I cannot press the switch. Switch “Real-time protection” yourself."
+],
+[
+"Страница «Безопасность Windows» не открылась.",
+"The Windows Security page did not open."
+],
+[
+"На этом компьютере не видно адаптера Wi-Fi.",
+"This computer has no Wi-Fi adapter that I can see."
+],
+[
+"На этом компьютере не видно адаптера Bluetooth.",
+"This computer has no Bluetooth adapter that I can see."
+],
+[
+"На этом компьютере нет беспроводных адаптеров.",
+"This computer has no wireless adapters."
+],
+[
+"Этот экран не даёт программам менять яркость. Её меняют кнопками на мониторе.",
+"This screen does not let programs change its brightness. Use the buttons on the monitor."
+],
+[
+"Не получилось узнать состояние брандмауэра.",
+"Could not read the state of the firewall."
+],
+[
+"Компьютер защищает {}. Его включают и выключают в его собственном окне.",
+"This computer is protected by {}. It is turned on and off in its own window."
+],
+[
+"Не вижу на этом компьютере антивируса Windows.",
+"I cannot see the Windows antivirus on this computer."
+],
+[
+"Windows не дала изменить брандмауэр. Возможно, им управляет организация или другая программа защиты.",
+"Windows did not let me change the firewall. It may be managed by your organization or another security program."
+],
+[
+"Вы не дали Windows разрешение, поэтому ничего не изменилось.",
+"You did not give Windows permission, so nothing changed."
+],
+[
+"Вы не дали Mac разрешение, поэтому ничего не изменилось.",
+"You did not give the Mac permission, so nothing changed."
+],
+[
+"Вы не дали системе разрешение, поэтому ничего не изменилось.",
+"You did not give the system permission, so nothing changed."
+],
+[
+"Защита от вирусов встроена в macOS, отдельного выключателя у неё нет.",
+"Virus protection is built into macOS and has no switch of its own."
+],
+[
+"Mac не даёт программам переключать Bluetooth. Это делают в Пункте управления.",
+"The Mac does not let programs switch Bluetooth. Use Control Center."
+],
+[
+"Mac не даёт программам менять яркость. Её меняют клавишами или в Пункте управления.",
+"The Mac does not let programs change the brightness. Use the keys or Control Center."
+],
+[
+"На Mac нет режима полёта. Могу выключить Wi-Fi.",
+"A Mac has no airplane mode. I can turn off Wi-Fi."
+],
+[
+"В Linux нет встроенного антивируса с выключателем.",
+"Linux has no built-in antivirus with a switch."
+],
+[
+"Не вижу на этом компьютере брандмауэра.",
+"I cannot see a firewall on this computer."
+],
+[
+"Чтобы менять яркость, нужна программа brightnessctl.",
+"Changing the brightness needs the brightnessctl program."
+],
+[
+"разрешить мне управлять компьютером: менять его настройки и выполнять системные команды",
+"allow me to control the computer: change its settings and run system commands"
+],
+[
+"осторожно: без брандмауэра к компьютеру легче подключиться из сети. Выключить брандмауэр",
+"careful: without the firewall it is easier to reach this computer from the network. Turn off the firewall"
+],
+[
+"осторожно: без антивируса вредоносная программа может навредить компьютеру. Выключить антивирус",
+"careful: without the antivirus a malicious program could harm this computer. Turn off the antivirus"
+],
+[
+"выполнить: {}",
+"run: {}"
+],
+[
+"осторожно: {}. Выполнить: {}",
+"careful: {}. Run: {}"
+],
+[
+"системную команду, она на экране",
+"a system command, shown on the screen"
+],
+[
+"это может вывести компьютер из строя, вернуть будет нельзя",
+"it may break the computer for good"
+],
+[
+"может удалить или перезаписать данные",
+"it may delete or overwrite data"
+],
+[
+"затрагивает диски или саму систему",
+"it affects the disks or the system itself"
+],
+[
+"закрывает программу, несохранённое пропадёт",
+"it closes a program and unsaved work will be lost"
+],
+[
+"меняет реестр Windows",
+"it changes the Windows registry"
+],
+[
+"меняет учётные записи или права",
+"it changes accounts or permissions"
+],
+[
+"меняет защиту сети",
+"it changes network protection"
+],
+[
+"обращается к системе напрямую, проверьте команду",
+"it calls the system directly, check the command"
+],
+[
+"обращается в интернет",
+"it goes online"
+],
+[
+"ставит или удаляет программы",
+"it installs or removes programs"
+],
+[
+"меняет службы, задания или работу устройств",
+"it changes services, tasks or devices"
+],
+[
+"нужны права администратора",
+"it needs administrator rights"
+],
+[
+"Записал эту ошибку на вашем компьютере. Что нужно было сделать?",
+"I saved this mistake on your computer. What should I have done?"
+],
+[
+"Не вижу просьбы, о которой речь. Повторите её, пожалуйста.",
+"I cannot see which request you mean. Please repeat it."
+],
+[
+"Сделала не то",
+"Wrong action"
+],
+[
+"Запомнить на этом компьютере просьбу и то, что сделано",
+"Save the request and what was done on this computer"
+],
+[
+"Неудачные просьбы: {}",
+"Requests that went wrong: {}"
+],
+[
+"Вы отметили их словами «ты сделала не то» или кнопкой под ответом. Записи хранятся только на этом компьютере. Их можно скопировать и прислать разработчику.",
+"You marked them by saying “that's wrong” or with the button under an answer. They are kept only on this computer. You can copy them and send them to the developer."
+],
+[
+"Удалить все",
+"Delete all"
+],
+[
+"Скопировано.",
+"Copied."
+],
+[
+"Скопировать не вышло: выделите текст сами.",
+"Could not copy: select the text yourself."
+],
+[
+"Управление компьютером",
+"Computer control"
+],
+[
+"Меняет настройки, управляет программами и службами, выполняет системные команды по вашей просьбе. О рискованном сначала предупреждает и показывает команду.",
+"Changes settings, manages programs and services, and runs system commands when you ask. Warns you first about anything risky and shows the command."
+],
+[
+"Выключи брандмауэр",
+"Turn off the firewall"
+],
+[
+"Сколько места на диске?",
+"How much disk space is left?"
+],
+[
+"Очисти корзину",
+"Empty the recycle bin"
+],
+[
+"Какие программы грузят процессор?",
+"Which programs load the processor?"
+],
+[
+"Ищу песню {}",
+"Looking for the song {}"
+],
+[
+"Закрываю {}",
+"Closing {}"
+],
+[
+"Выполняю: {}",
+"Running: {}"
+],
+[
+"Настраиваю {}",
+"Setting {}"
+],
+[
+"Управляю музыкой",
+"Controlling music"
+],
+[
+"Команда не закончилась за пять минут, я её прервал.",
+"The command did not finish in five minutes, so I stopped it."
+],
+[
+"Команда не закончилась вовремя, я её прервал.",
+"The command did not finish in time, so I stopped it."
+],
+[
+"Windows не дала изменить громкость.",
+"Windows did not let me change the volume."
 ]
 ]

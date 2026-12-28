@@ -15,10 +15,16 @@ fn action(a: &Action) -> Value {
         Act::Press(k) => json!({"keys": k}),
         Act::Scroll { up, pages } => json!({"dir": if *up {"up"} else {"down"}, "pages": pages}),
         Act::Volume { op, value } if *op == "set" => json!({"op": op, "value": value}),
-        Act::Volume { op, .. } | Act::Media(op) | Act::Window(op) | Act::Power(op) => json!({"op": op}),
+        Act::Volume { op, .. } | Act::Media { op, .. } | Act::Window(op) | Act::Power(op) => json!({"op": op}),
         Act::Timer { seconds, label } => json!({"seconds": seconds, "label": label}),
         Act::Wait(ms) => json!({"ms": ms}),
         Act::Screenshot | Act::Time | Act::Date | Act::Hard => json!({}),
+        // В Python-версии этого не было.
+        Act::Close { name, .. } => json!({"name": name}),
+        Act::Set { what, value } => json!({"what": what, "value": value}),
+        Act::Play { what, app } => json!({"what": what, "app": app}),
+        Act::Run { script, .. } => json!({"script": script}),
+        Act::Ask(t) => json!({"text": t}),
     };
     json!({"kind": a.kind(), "args": args, "origin": if a.by == Origin::User {"user"} else {"model"}})
 }
@@ -42,7 +48,7 @@ fn back(v: &Value) -> Action {
         "press" => Act::Press(g("keys")),
         "scroll" => Act::Scroll { up: g("dir") == "up", pages: 1.0 },
         "volume" => Act::Volume { op, value: v["args"]["value"].as_u64().unwrap_or(0) as u32 },
-        "media" => Act::Media(op),
+        "media" => Act::Media { op, app: String::new() },
         "window" => Act::Window(op),
         "power" => Act::Power(op),
         "timer" => Act::Timer { seconds: v["args"]["seconds"].as_u64().unwrap_or(1), label: g("label") },

@@ -28,6 +28,8 @@ function turn(text, deep) {
 }
 /** Фраза на языке окна. */
 export const tr = t => { if (!EN || typeof t !== 'string' || !CY.test(t)) return t; let v = known.get(t); if (v === undefined) { v = turn(t, 0); if (known.size > 4000) known.clear(); known.set(t, v); } return v; };
+/** Вопрос с большой буквы. Сначала перевод: в таблице он начинается с маленькой. */
+export const asking = q => { const t = tr(q); return t[0].toUpperCase() + t.slice(1) + '?'; };
 const SAID = ['title', 'aria-label', 'placeholder', 'alt'];
 /** Слова человека и ответы модели не переводим: у таких мест стоит data-raw. */
 const walk = n => { if (typeof n === 'string') return tr(n); if (Array.isArray(n)) { for (let i = 0; i < n.length; i++) n[i] = walk(n[i]); return n; }

@@ -91,10 +91,18 @@ impl Uia {
     }
 }
 
+/// Включён ли переключатель; None — это не переключатель.
+unsafe fn toggled(e: &IUIAutomationElement) -> Option<bool> {
+    let can = e.GetCachedPropertyValue(UIA_IsTogglePatternAvailablePropertyId).ok().and_then(|v| bool::try_from(&v).ok())?;
+    let state = e.GetCachedPropertyValue(UIA_ToggleToggleStatePropertyId).ok().and_then(|v| i32::try_from(&v).ok())?;
+    if !can { return None; }
+    match state { 0 => Some(false), 1 => Some(true), _ => None }
+}
+
 unsafe fn read(a: &IUIAutomation, window: isize, browser: bool) -> windows::core::Result<Items> {
     let root = a.ElementFromHandle(HWND(window as *mut _))?;
     let req = a.CreateCacheRequest()?;
-    for p in [UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId, UIA_IsPasswordPropertyId] {
+    for p in [UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId, UIA_IsPasswordPropertyId, UIA_IsTogglePatternAvailablePropertyId, UIA_ToggleToggleStatePropertyId] {
         req.AddProperty(p)?;
     }
     req.SetTreeScope(TreeScope_Subtree)?;
@@ -118,7 +126,7 @@ unsafe fn read(a: &IUIAutomation, window: isize, browser: bool) -> windows::core
         if shown && !name.is_empty() {
             if CLICKABLE.contains(&k) && !(browser && k == "Document") {
                 let into = if inside { &mut page } else { &mut rest };
-                let el = Element { password: k == "Edit" && e.CachedIsPassword().is_ok_and(|p| p.as_bool()), kind: k.into(), x, y, name };
+                let el = Element { password: k == "Edit" && e.CachedIsPassword().is_ok_and(|p| p.as_bool()), kind: k.into(), x, y, name, on: toggled(&e) };
                 match into.last_mut().filter(|l| l.name == el.name) {
                     Some(l) => *l = el, // пункт списка и ссылка в нём — одно и то же
                     None => into.push(el),

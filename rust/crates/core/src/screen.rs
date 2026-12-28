@@ -1,6 +1,7 @@
 //! То, что ядро знает об операционной системе. Настоящие реализации — в app/src/{win,mac,linux}, в тестах — поддельный компьютер.
 
 use crate::safety::Context;
+use crate::system::Ran;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -12,6 +13,19 @@ pub struct Element {
     pub x: i32,
     pub y: i32,
     pub password: bool,
+    /// у переключателя: включён ли он
+    pub on: Option<bool>,
+}
+
+/// Программа, которая играет или держит на паузе музыку или видео.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Player {
+    /// как её зовёт система
+    pub id: String,
+    pub app: String,
+    pub title: String,
+    pub artist: String,
+    pub playing: bool,
 }
 
 /// Окно, с которым работает пользователь: заголовок, элементы, видимый текст.
@@ -112,6 +126,34 @@ pub trait Desktop: Send + Sync {
     fn reveal(&self, path: &str) -> Res<()>;
     fn guard(&self) -> Arc<dyn Guard>;
     fn mouse_stops(&self, on: bool);
+
+    /// Кто сейчас играет или стоит на паузе. None — система этого не сообщает.
+    fn players(&self) -> Option<Vec<Player>> {
+        None
+    }
+    /// То же, но без вопросов системы человеку: Mac впервые спрашивает разрешение управлять проигрывателем.
+    fn heard(&self) -> Option<Vec<Player>> {
+        self.players()
+    }
+    /// pause, play, next, prev — именно этой программе.
+    fn player(&self, _id: &str, _op: &str) -> Res<()> {
+        Err(NOT_HERE.into())
+    }
+    /// Названия программ с открытыми окнами.
+    fn programs(&self) -> Vec<String> {
+        vec![]
+    }
+    /// Переключатель из `system::SWITCHES`: on, off, dark, light или число.
+    fn state(&self, _what: &str) -> Res<String> {
+        Err(NOT_HERE.into())
+    }
+    fn set(&self, _what: &str, _value: &str) -> Res<()> {
+        Err(NOT_HERE.into())
+    }
+    /// Команда системы: PowerShell на Windows, sh на Mac и Linux.
+    fn run(&self, _script: &str, _admin: bool) -> Res<Ran> {
+        Err(NOT_HERE.into())
+    }
 
     // Нужно только возможностям по желанию.
     /// Окно, с которым работает человек; 0 — нет такого.
