@@ -472,7 +472,7 @@ pub fn check(d: &Desk) -> Vec<String> {
         let r = run(d, kira_core::system::clock(), true);
         out.push(format!("часы: {r:?}, {:.1} с", at.elapsed().as_secs_f64()));
         // Та же команда при закрытом порте времени: успеха быть не должно.
-        let silent = format!("New-NetFirewallRule -DisplayName KiraCheck -Direction Outbound -Protocol UDP -RemotePort 123 -Action Block | Out-Null; w32tm /query /source; try {{ {} }} finally {{ Remove-NetFirewallRule -DisplayName KiraCheck }}", kira_core::system::clock());
+        let silent = format!("try {{ New-NetFirewallRule -DisplayName KiraCheck -Direction Outbound -Protocol UDP -RemotePort 123 -Action Block | Out-Null; w32tm /query /source; {} }} finally {{ Remove-NetFirewallRule -DisplayName KiraCheck }}", kira_core::system::clock());
         out.push(format!("часы, сервер молчит: {:?}", run(d, &silent, true)));
         for (what, to) in [("theme", "dark"), ("theme", "light"), ("firewall", "off"), ("firewall", "on"), ("antivirus", "off"), ("antivirus", "on")] {
             let r = set(d, what, to);

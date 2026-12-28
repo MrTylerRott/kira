@@ -45,7 +45,10 @@ jobs:
           port() { for t in iptables ip6tables; do sudo $t "$1" OUTPUT -p udp --dport 123 -j DROP; done; }
           both() {
             systemctl is-active chrony systemd-timesyncd || true
-            if clock the_clock_is_synced_here; then port -I; clock a_silent_time_server_is_not_a_success; port -D; else echo "::warning::часы не сверились ($1), молчащий сервер не проверен"; fi
+            if ! clock the_clock_is_synced_here; then echo "::warning::часы не сверились ($1), молчащий сервер не проверен"; return; fi
+            # Часы самой машины (строка с #) закрытый порт не останавливает: сверка с ними честная.
+            if systemctl is-active -q chrony && chronyc -n sources | grep -q '^#'; then echo "::warning::chrony сверяется с часами машины ($1), молчащий сервер не проверен"; return; fi
+            r=0; port -I; clock a_silent_time_server_is_not_a_success || r=$?; port -D; return $r
           }
           both 'как есть'; sudo systemctl stop chrony 2>/dev/null || true
           if sudo apt-get install -y -qq systemd-timesyncd >/dev/null; then both timesyncd; else echo '::warning::systemd-timesyncd не поставился'; fi

@@ -47,6 +47,7 @@ jobs:
           cargo test -p kira-guard -p kira-core --no-fail-fast
           cargo test -p kira-guard --test real_net -- --ignored --nocapture; cargo test -p kira-core --test scenarios -- --ignored --nocapture
           cargo test -p kira-core --lib engine_runs_here -- --ignored --nocapture
+          cargo test -p kira-core --lib load:: -- --include-ignored --test-threads 1 --nocapture
           # Сборочному компьютеру могут закрыть порт времени, поэтому сверка выпуск не останавливает, а молчащий сервер за успех выдать нельзя.
           cargo test -p kira-core --lib the_clock_is_synced_here -- --ignored --nocapture || echo '::warning::часы не сверились'
           cargo test -p kira-core --lib a_silent_time_server_is_not_a_success -- --ignored --nocapture
