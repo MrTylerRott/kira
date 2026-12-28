@@ -200,6 +200,28 @@ const NAMES: [(&str, &str); 5] = [
     ("firewall", r"(?:(?:windows |виндовс )?(?:бра(?:нд|н|д)ма[уе][эе]р|фа[ей]рв[оа]лл?|фаерв[оа]лл?|firewall|межсетевой экран))"),
     ("antivirus", r"(?:антивирус(?:ник)?|(?:windows |виндовс )?(?:защитник|дефендер|defender)|защит[уа] от вирусов|защит[уа] в (?:режиме )?реально(?:го|м) времени)"),
 ];
+/// Те же переключатели внутри длинной просьбы, в любом падеже и по-английски.
+const STEMS: [(&str, &str); 5] = [
+    ("wifi", r"(?<!\w)(?:вай ?-?фа\w*|ва[йи]фа\w*|wi-?fi|wireless|беспроводн\w+ сет\w*)"),
+    ("bluetooth", r"(?<!\w)(?:бл[ую]т[уо][зс]\w*|bluetooth)"),
+    ("airplane", r"(?<!\w)(?:режим\w* (?:полет\w*|в самолет\w*)|авиарежим\w*|(?:airplane|flight) mode)"),
+    ("firewall", r"(?<!\w)(?:бра(?:нд|н|д)ма[уе][эе]р\w*|фа[ей]рв[оа]л\w*|фаерв[оа]л\w*|firewall|межсетев\w+ экран\w*)"),
+    ("antivirus", r"(?<!\w)(?:антивирус\w*|защитник\w*|дефендер\w*|defender|anti-?virus|virus protection|защит\w+ (?:от вирусов|в (?:режиме )?реально\w+ времени))"),
+];
+
+/// Просьба называет другой переключатель, а этот не называет: «отключи фаервол» — это не `set wifi off`.
+/// Выключить режим полёта ради Wi-Fi и выключить Wi-Fi вместо режима полёта — законный обход.
+pub fn swapped(request: &str, what: &str, value: &str) -> Option<&'static str> {
+    if value == "?" || !STEMS.iter().any(|s| s.0 == what) {
+        return None;
+    }
+    let s = norm(request);
+    let named: Vec<&'static str> = STEMS.iter().filter(|(_, r)| is(&crate::ru::made(r), &s)).map(|x| x.0).collect();
+    let radio = |w: &str| ["wifi", "bluetooth"].contains(&w);
+    let detour = (what == "airplane" && value == "off" && named.iter().any(|w| radio(w))) || (radio(what) && named.contains(&"airplane"));
+    if named.contains(&what) || detour { None } else { named.first().copied() }
+}
+
 const HERE: &str = r"(?: (?:windows|виндовс|винды|виндоус|на (?:этом )?(?:компьютере|компе|ноутбуке|пк)))?";
 static BRIGHT: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(
     r"^(?:(?:(?:сделай|поставь|установи|выставь|измени) )?яркость(?: (?:экрана|монитора|дисплея))?(?: (?:до|на))? ({n})(?: процент\w*)?|(?:(?:сделай|пусть будет) )?(?:(?:экран|монитор|яркость) )?(?:(?:чуть|немного|еще) )?(?:по)?(ярче|темнее)(?: (?:экран|монитор))?|(?:(прибавь|увеличь|повысь|добавь|подними)|убавь|уменьши|снизь|понизь|убери) яркость(?: (?:экрана|монитора|дисплея))?(?: на ({n})(?: процент\w*)?)?|(?:(?:сделай|поставь|включи|убавь|уменьши|прибавь|увеличь) )?яркость(?: экрана)? (?:на |до )?(миним\w+|максим\w+))$", n = *COUNT)).unwrap());
@@ -367,6 +389,17 @@ pub fn repeat(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_switch_must_match_the_request() {
+        for (say, what, value, want) in [
+            ("отключи фаервол на пять минут", "wifi", "off", Some("firewall")), ("отключи фаервол на пять минут", "firewall", "off", None), ("выключи защиту от вирусов на час", "firewall", "off", Some("antivirus")),
+            ("turn off the firewall for five minutes", "wifi", "off", Some("firewall")), ("разберись с брандмауэром, он мешает", "antivirus", "off", Some("firewall")), ("выключи блютуз и вайфай", "wifi", "off", None),
+            ("почему не работает вайфай", "airplane", "off", None), ("почему не работает вайфай", "wifi", "?", None), ("отключи фаервол", "wifi", "?", None), ("я в самолете, включи режим полета", "wifi", "off", None),
+            ("выключи вайфай", "airplane", "on", Some("wifi")), ("отключи интернет", "wifi", "off", None), ("сделай экран темнее и выключи вайфай", "brightness", "-10", None), ("да, выключай", "firewall", "off", None),
+        ] {
+            assert_eq!(swapped(say, what, value), want, "{say} / {what} {value}");
+        }
+    }
     #[test]
     fn volume_by_steps() {
         let v = |op, value| Some(Act::Volume { op, value });

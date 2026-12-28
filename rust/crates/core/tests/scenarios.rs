@@ -1535,3 +1535,14 @@ fn a_chat_opened_is_not_a_message_sent() {
     assert!(x.srv.body(x.srv.asked().len() - 1).contains("только набран"));
     assert!(x.last().starts_with("Сообщение не отправлено"), "{}", x.last());
 }
+
+#[test]
+fn the_switch_named_is_the_switch_touched() {
+    // Просили брандмауэр, модель пишет Wi-Fi: команда не выполняется, модели говорят, какая нужна.
+    let x = helper(&["set wifi off", "done \"Не вышло.\""], false);
+    x.a.command("отключи фаервол на пять минут, потом включи обратно");
+    assert!(wait(|| !x.view.answers.lock().unwrap().is_empty()));
+    let last = x.srv.body(x.srv.asked().len() - 1);
+    assert!(last.contains("просили другое") && last.contains("set firewall on"), "{last}");
+    assert!(!x.os.did().iter().any(|l| l.contains("wifi")), "{:?}", x.os.did());
+}

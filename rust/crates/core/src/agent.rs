@@ -408,6 +408,15 @@ impl Agent {
                         acted = true;
                         break 'turn;
                     }
+                    // Маленькая модель путает имена: на «отключи фаервол» выключала Wi-Fi и оставалась без сети.
+                    if let Act::Set { what, value } = &a.act {
+                        if let Some(asked) = crate::instant::swapped(request, what, value) {
+                            done.push(format!("{} -> не выполнено: просили другое, {}. Нужна команда set {asked} on или set {asked} off", shown(&line, 120), crate::system::title(asked)));
+                            misses += 1;
+                            acted = true;
+                            break 'turn;
+                        }
+                    }
                     let n = repeats.entry(format!("{:?}", a.act)).or_insert(0);
                     *n += 1;
                     if *n > 1 {
